@@ -17,3 +17,5 @@ ADD ./server.js .
 ADD process.prod.json .
 
 EXPOSE $port
+
+CMD ["npm", "run", "start"]
