@@ -1,0 +1,148 @@
+# 在项目中维护接口契约
+
+前端在做页面和编写 Mock 时同步起草契约。先按[接口设计规范](api-conventions.md)确定路径、字段和枚举，原型收敛后再梳理业务规则并冻结。
+
+## 目录与所有权
+
+首次建约时使用以下结构。
+
+```text
+contracts/
+  CONTRACT.yaml  角色声明，前端项目写 mode: origin
+  README.md      整份契约的状态、维护责任与通用错误
+  openapi.yaml   接口清单、请求与响应结构
+  modules/       每个业务域一份业务规格，如 article.md
+  examples/      请求与响应样例
+```
+
+第一版只维护一份 `openapi.yaml`。接口增多后，先明确各域路径和共享结构的所有权及变更确认人，再拆文件。
+
+## 接口与响应
+
+采用 OpenAPI 3.1.1。`servers` 指向 `/api`，`paths` 只写业务路径，不含 `/api` 或版本号。按 `tags` 分块，每个业务域一个标签。`operationId` 全局唯一，用动词加名词的小驼峰，如 `listArticles`、`createArticle`、`updateArticle`、`deleteArticle`。
+
+业务成功按操作声明的 HTTP 状态码判断。成功响应无壳，查询直接返回数据，新增返回 `{id, uuid}`，更新、删除返回 204，无响应体，响应定义省略 `content`。必须返回数据的 PUT 不受此限，例如刷新令牌要返回新的 access_token 与 refresh_token。现有鉴权接口保留历史协议，录入契约时在对应操作标注 `x-legacy: true`。
+
+### 结构约束与示例
+
+数据结构全部定义在 `components/schemas`，通过文档内 `$ref` 引用。只用 JSON Schema 2020-12 的子集。
+
+- 必填字段显式列入 `required`。允许空值写 `type: [string, "null"]`，不用 `nullable`。必填且可空表示键必须存在。
+- 核心请求与响应对象写 `additionalProperties: false`。除 `example` 外不写自定义关键字。历史标记只放在操作上。
+- 金额明确单位和类型，如以分为单位的整数。时间用 `string` 加 `format: date-time`，按 UTC 传输。
+
+以下骨架中，列表响应引用分页对象，列表项与详情共用完整的文章对象。
+
+```yaml
+openapi: 3.1.1
+info: { title: 文章接口, version: '1.0.0' }
+servers: [{ url: /api }]
+tags: [{ name: article }]
+paths:
+  /article:
+    get:
+      tags: [article]
+      operationId: listArticles
+      parameters:
+        - name: page
+          in: query
+          schema: { $ref: '#/components/schemas/Page' }
+        - name: per_page
+          in: query
+          schema: { $ref: '#/components/schemas/PageSize' }
+      responses:
+        '200':
+          description: 文章列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleList' }
+components:
+  schemas:
+    Page: { type: integer, minimum: 1, default: 1 }
+    PageSize: { type: integer, minimum: 1, default: 10 }
+    ArticleList:
+      type: object
+      additionalProperties: false
+      required: [page, per_page, record_count, page_count, items]
+      properties:
+        page: { $ref: '#/components/schemas/Page' }
+        per_page: { $ref: '#/components/schemas/PageSize' }
+        record_count: { type: integer, minimum: 0 }
+        page_count: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Article' }
+    Article:
+      type: object
+      additionalProperties: false
+      required: [id, uuid, name, status, publish_time]
+      properties:
+        id: { type: integer }
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: integer, enum: [0, 1], description: 0 草稿，1 已发布 }
+        publish_time: { type: [string, 'null'], format: date-time }
+```
+
+## 业务规格模板
+
+在 `contracts/modules/` 下固定使用以下九节。不要复制字段表，字段形状以 `openapi.yaml` 为准。
+
+```markdown
+## 业务范围与关联 operationId
+
+列出业务边界和所用操作。
+
+## 角色与权限及数据范围
+
+说明谁能对哪些记录执行操作。
+
+## 状态流转与前置条件
+
+列出允许的起止状态及操作条件。
+
+## 查询排序分页语义
+
+说明筛选组合、默认排序、同值顺序和越界处理。
+
+## 字段间约束与空值语义
+
+说明联动条件，区分省略、空值与空字符串。
+
+## 并发与重复提交及幂等
+
+说明并发冲突、重复请求和重试结果。
+
+## 错误码触发条件
+
+对应业务条件、状态码和错误码。
+
+## Mock 行为与边界
+
+写明数据变化、空集、异常场景和模拟限制。
+
+## 未决问题与变更记录
+
+记录待确认事项、日期、结论与影响范围。
+```
+
+## 状态与编辑规则
+
+在 `contracts/README.md` 只记录整份契约的一个状态，不按操作分别标记。
+
+1. **草稿（draft）**。原型期可自由调整，同步更新页面请求、契约与 Mock。
+2. **冻结（frozen）**。原型收敛后补齐业务规格，后端开工时冻结。
+3. **局部重入**。冻结后需变更时，先列出影响范围并确认，只开放相关内容，其余保持冻结。同步修改、核对并记录结论后恢复冻结。
+
+修改前先读现有路径、操作和引用的组件，优先复用。按业务域局部打补丁，禁止根据当前页面重建整份文件或无关地重排全文。
+
+每次与上一次提交比较操作清单，按方法、路径和 `operationId` 核对。逐项列出删除、重命名（前后名称）和对已冻结操作的改动。修改共享结构时沿引用链列出受影响的其他操作。交付报告写明新增或修改的 `operationId`、契约状态和未决问题。
+
+## 校验范围
+
+预留 `contract:lint`、`contract:check`、`contract:diff` 三个命令名。第一版只计划实现 `contract:check`，当前尚未接入。接入前人工核对以下两项。
+
+1. 按方法、路径和响应状态码匹配契约，检查 Mock 响应是否符合对应结构，包括 204 无响应体。
+2. 按方法和路径模板双向核对覆盖。每个契约操作都要有 Mock，每条 Mock 业务路由都要有契约操作。
+
+不生成 SDK 或请求代码，不自动生成 Mock 行为，不建立独立契约标准仓库，不自研 DSL，不做完整的破坏性变更分析。

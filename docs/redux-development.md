@@ -35,11 +35,13 @@ src/containers/Article/
 - action type 使用领域大写前缀，如 `ARTICLE_GET_ARTICLE_LIST`；函数使用 `getArticleList`、`getArticleDetail`、`createArticle`、`updateArticle`、`deleteArticle`；API 函数对应加 `Api` 后缀。
 - 多词领域如 `GasCylinder`：状态节点 `gasCylinder`，前缀 `GAS_CYLINDER`。普通 action 参数命名与 reducer 读取字段一致。
 - api、action、selector 优先 named export，reducer 与页面 default export；模块内相对导入，跨模块按当前别名约定。
-- 下文 Article 是可裁剪模板，不是已接入的业务模块。`/articles` 和响应字段是示例契约，不代表脚手架已有接口；真实功能先确认协议并按需补充 Vite Mock。
+- 下文 Article 是可裁剪模板，不是已接入的业务模块。`/article` 和响应字段是示例契约，不代表脚手架已有接口；接口清单以 `contracts/openapi.yaml` 为准，按[契约维护](contract-development.md)同步更新业务规格与 Mock。
 
 ## 四文件模板
 
-仅复制本次需要的操作；例如只读列表不复制新增、编辑和删除。以下约定列表 body 为 `{ items, page, per_page, record_count, page_count? }`，详情 body 含 `id / name / status`，业务成功仍按现有 `errcode / errmsg` 协议。实际字段不同就在边界显式适配，不用空数组伪装协议正确。
+仅复制本次需要的操作。业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据。列表返回 `{ items, page, per_page, record_count, page_count }`，详情返回 `{ id, uuid, name, status, publish_time }`，新增返回 `{ id, uuid }`。更新、删除返回 204，不读取响应体。实际字段不同就在边界显式适配，不用空数组伪装协议正确。
+
+现有鉴权接口属于历史协议，见 `contracts/openapi.yaml` 中对应操作的 `x-legacy` 标记（建约时补录）。
 
 ### api.js
 
@@ -51,16 +53,16 @@ export const getArticleListApi = (options, dispatch, getState) => {
   if (options.name?.trim()) qs.name = options.name.trim();
   if (options.status !== undefined && options.status !== null && options.status !== '') qs.status = options.status;
   if (options.is_enabled !== undefined && options.is_enabled !== null && options.is_enabled !== '') qs.is_enabled = options.is_enabled;
-  return request({ endpoint: '/articles', method: 'GET', qs }, dispatch, getState);
+  return request({ endpoint: '/article', method: 'GET', qs }, dispatch, getState);
 };
 
-export const getArticleDetailApi = (id, dispatch, getState) => request({ endpoint: `/articles/${encodeURIComponent(id)}`, method: 'GET' }, dispatch, getState);
+export const getArticleDetailApi = (id, dispatch, getState) => request({ endpoint: `/article/${encodeURIComponent(id)}`, method: 'GET' }, dispatch, getState);
 
-export const createArticleApi = (values, dispatch, getState) => request({ endpoint: '/articles', method: 'POST', body: values }, dispatch, getState);
+export const createArticleApi = (values, dispatch, getState) => request({ endpoint: '/article', method: 'POST', body: values }, dispatch, getState);
 
-export const updateArticleApi = (id, values, dispatch, getState) => request({ endpoint: `/articles/${encodeURIComponent(id)}`, method: 'PUT', body: values }, dispatch, getState);
+export const updateArticleApi = (id, values, dispatch, getState) => request({ endpoint: `/article/${encodeURIComponent(id)}`, method: 'PUT', body: values }, dispatch, getState);
 
-export const deleteArticleApi = (id, dispatch, getState) => request({ endpoint: `/articles/${encodeURIComponent(id)}`, method: 'DELETE' }, dispatch, getState);
+export const deleteArticleApi = (id, dispatch, getState) => request({ endpoint: `/article/${encodeURIComponent(id)}`, method: 'DELETE' }, dispatch, getState);
 ```
 
 参数顺序是约定的一部分：
@@ -175,7 +177,7 @@ const reducer = createReducer(
             draft.page = data.page;
             draft.per_page = data.per_page;
             draft.record_count = data.record_count;
-            draft.page_count = data.page_count ?? Math.max(1, Math.ceil(data.record_count / data.per_page));
+            draft.page_count = data.page_count;
           });
         },
         FAILURE() {
@@ -332,7 +334,7 @@ export const selectCurrentArticle = createSelector(selectArticle, data => ({
 1. 先确认接口方法、路径、参数、响应数据与业务错误；在现有领域按需建立四文件。
 2. 在 `src/reducers.js` 导入 reducer 并注册 `article`，与 selector 的 `state.article` 一致；保留 auth / user 和 RESET_STATE 全树清理。
 3. 页面通过 actions 发起请求、通过 selectors 读状态；按 [页面接入规范](development.md#新增页面的接入步骤) 完成 containers 导出、路由和条件性的菜单，业务页面默认 needAuth:true。
-4. 缺后端时在 `vite/mock-api.mjs` 补同协议的明确路由；未知接口仍应 404。Gallery 本地示例不是这些接口的 Mock。
+4. 缺后端时在 `vite/mock/` 下补该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`；未知接口仍应 404。Gallery 本地示例不是这些接口的 Mock。
 5. 按任务测试状态机、交互与实际请求；不要因为四文件存在就声称功能已完成。
 
 ## 页面如何发起和接收异步结果
@@ -466,7 +468,7 @@ export const deleteArticleOnce = id => (dispatch, getState) => deleteArticleApi(
 | 环节     | 核对                                                                               |
 | -------- | ---------------------------------------------------------------------------------- |
 | 文件     | 领域正确，四文件按需创建，命名一致，UI 草稿没有无意义进入 Redux                    |
-| 接口     | 方法、路径、qs / body、0 / false / 空值、请求参数顺序和响应契约确认                |
+| 接口     | 对照 `contracts/openapi.yaml` 核对方法、路径、参数顺序、0 / false / 空值及请求响应 |
 | 状态     | 初值完整，三个阶段结束 pending，列表 / 详情 / 提交互不混用，响应显式赋值           |
 | 页面     | 注册 reducer / selector 对齐，路由与菜单按需接入，加载 / 失败 / 空 / 重试具备      |
 | 操作     | 处理 reject，成功反馈只处理一次，保存失败保留输入，删除后保留查询并修正页码        |

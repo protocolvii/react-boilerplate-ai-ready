@@ -84,7 +84,7 @@ Helmet 从 `react-helmet-async` 导入，config 从 `@/config` 导入。面包�
 | headers  | 额外请求头                                                          |
 | needAuth | 默认 true，公开接口才设为 false                                     |
 
-request 负责鉴权 token 注入及业务错误判断，返回完整响应，业务数据在 `res.body`。约定响应形如 `{ errcode: 0, errmsg: 'ok', ...业务字段 }`；实际数据字段以接口为准。
+request 注入鉴权凭据并返回完整响应。业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据（`res.body`），更新、删除返回 204，无响应体。现有鉴权接口沿用历史协议，录入契约时标注 `x-legacy: true`。契约与 Mock 形状以 `contracts/openapi.yaml` 为准，详见[契约维护](contract-development.md)。
 
 `dispatch(createActionAsync生成的action(...))` 返回 Promise，成功值为包含 request / success 的 action 对象，**不是直接返回 res 或 res.body**；失败会 reject action 对象。页面通过 selector 读取结果，reducer 从 action.err 提取错误。
 
@@ -265,7 +265,7 @@ SVG、图片、字体通过 Vite 原生导入或 CSS url() 使用；SVG 默认�
 
 使用 `npm run dev:mock` 启动本地模拟 API，默认端口为开发端口加 1，账号 admin / admin123。模拟登录、用户信息、token 刷新、修改密码和退出；修改密码和会话只存在于进程内存；Vite 内部重载时保留，停止并重新启动进程后重置。无需修改 PrivateRoute、鉴权或业务 API 调用。
 
-新页面需要模拟数据时，在 `vite/mock-api.mjs` 按相同请求和响应协议添加明确的路由，未知 /api 接口返回 404，不伪装所有请求成功。模拟接口不得替代真实接口验证。普通 dev 使用配置的后端代理；mock 不能用于 build 或 preview。
+现有 Mock 的 `ok()` 会附加历史成功字段，新业务直接按契约返回状态码和数据。新页面需要模拟数据时，在 `vite/mock/` 下新增该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`，按相同请求和响应协议实现；未知 /api 接口返回 404，不伪装所有请求成功。模拟接口不得替代真实接口验证。普通 dev 使用配置的后端代理；mock 不能用于 build 或 preview。
 
 ## 任务收尾检查
 
