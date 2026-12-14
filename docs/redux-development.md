@@ -82,6 +82,8 @@ src/containers/Article/
 
 requestId 模板只保护列表请求。详情、关联列表等若也有并发，按[并发边界](#清理退出与并发边界)分别管理请求归属。
 
+**请求函数多行书写，不要压成一行。** endpoint、method、qs 或 body 各占一行，`dispatch` 和 `getState` 各占一行，照[模板](templates/redux/basic/api.js)写；这种写法 prettier 会原样保留，不要写成单行再指望工具去拆。
+
 仅复制本次需要的操作。业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据。列表返回 `{ items, page, per_page, record_count, page_count }`，详情返回 `{ id, uuid, name, status, publish_time }`，新增返回 `{ id, uuid }`。更新、删除返回 204，不读取响应体。实际字段不同就在边界显式适配，不用空数组伪装协议正确。
 
 现有鉴权接口属于历史协议，见 `contracts/openapi.yaml` 中对应操作的 `x-legacy` 标记。
