@@ -52,7 +52,9 @@ const request = async (options, dispatch, getState) => {
   try {
     const res = await hrequest(opts);
 
-    const { errcode, errmsg } = res.body;
+    if (res.status === 204) return res;
+
+    const { errcode, errmsg } = res.body ?? {};
     if ((errcode && errcode !== 0) || (errmsg && errmsg !== 'ok')) {
       if (needAuth && (errcode === 100403 || errcode === 100404)) {
         await invalidateSession(dispatch, getState, requestToken).catch(() => {});
