@@ -66,7 +66,7 @@ Helmet 从 `react-helmet-async` 导入，config 从 `@/config` 导入。面包�
 
 ## Redux 模块：一套连贯的实现示例
 
-完整四文件模板、命名、状态分工及列表 / 详情 / 编辑 / 删除 / 上传流程统一维护在 [Redux 与异步接口开发](redux-development.md)。先判断是否需要共享业务状态，再按领域扩展 api、actions、reducer、selectors，不为每个弹窗机械建模块。
+完整四文件模板、命名、状态分工及列表 / 详情 / 编辑 / 删除 / 上传流程统一维护在 [Redux 命名映射](redux-development.md#文件分工与命名映射)与[四文件模板](redux-development.md#四文件模板)。先判断是否需要共享业务状态，再按领域扩展 api、actions、reducer、selectors，不为每个弹窗机械建模块。
 
 下文 Article 片段使用该模板的 getArticleList、createArticle、clearError、resetSubmit，以及对应 selectors；它们是教学契约，不是脚手架已有接口。新增模块必须在 src/reducers.js 注册，才能使用 state.article；保留现有 RESET_STATE 清理。
 
