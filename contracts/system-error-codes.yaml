@@ -1,0 +1,64 @@
+# 系统级错误码只读快照，由团队规范同步后覆盖本文件，不要手改。
+# 系统保留 400000-400999（含未分配位置）以及 100403、100404；项目级不得占用。
+# 发布后不得改语义；废弃保留记录，永不重新分配。
+errors:
+  - errcode: 100403
+    key: UNAUTHORIZED
+    meaning: 未登录、凭证无效或会话失效
+    http: 401
+    category: AUTH
+    status: active
+  - errcode: 100404
+    key: FORBIDDEN
+    meaning: 已登录但无访问权限
+    http: 403
+    category: AUTH
+    status: active
+  - errcode: 400001
+    key: PARAM_REQUIRED
+    meaning: 必填参数缺失或为空
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400002
+    key: PARAM_INVALID
+    meaning: 参数值或类型无效
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400003
+    key: PARAM_OUT_OF_RANGE
+    meaning: 参数超出允许范围
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400004
+    key: PARAM_FORMAT_INVALID
+    meaning: 参数格式无效
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400005
+    key: PARAM_LENGTH_INVALID
+    meaning: 参数长度不符合要求
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400006
+    key: INVALID_JSON
+    meaning: JSON 解析失败
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400007
+    key: NOT_FOUND
+    meaning: 目标资源不存在（仅框架层）
+    http: 404
+    category: RESOURCE
+    status: active
+  - errcode: 400008
+    key: INTERNAL_ERROR
+    meaning: 未预期的内部错误
+    http: 500
+    category: INTERNAL
+    status: active
