@@ -1,6 +1,6 @@
 ---
 name: create-ui-page
-description: 在现有 React JavaScript 脚手架中新增业务页面、可交互 React 原型、根据设计图片实现页面、创建通用页面模板或将已确认原型工程化时使用。组织组件复用、工程接入和浏览器验证；不用于只生成设计图片或简单局部修复。
+description: 在现有 React JavaScript 脚手架中新增业务页面、可交互 React 原型、根据设计图片实现页面、创建通用页面模板或将已确认原型工程化时使用；页面需要后端接口时同步起草契约。组织组件复用、工程接入和浏览器验证；不用于只生成设计图片或简单局部修复。
 ---
 
 # 创建 UI 页面
@@ -30,6 +30,11 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 
 - 业务页面使用 `.js`，按需放在 `src/containers/<ModuleName>/index.js`。选择现有 StandardAdminLayout / WorkspaceLayout / MonitoringLayout 或 PageLayout，不重复创建顶部栏、侧栏和偏移计算。
 - 涉及真实或 Mock 异步业务时，按需读取 [Redux 与异步接口开发](../../../docs/redux-development.md)：先确认领域与契约，再按同一套 api / actions / reducer / selectors 分工实现；明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。临时请求和本地 UI 不机械建 Redux。
+- 页面需要后端支持的数据或业务行为时，同步起草契约：在 `contracts/openapi.yaml` 增加或修改对应操作并标为草案，在 `contracts/modules/` 下补该域业务规格；两边格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
+- 已有接口优先复用已有契约，不为新页面另起路径或字段名。
+- 接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。
+- 纯视觉调整、Gallery 预览、只存在于组件内部的本地状态不触发契约变更。
+- 交付报告写清新增或修改的 `operationId`、契约状态和未决问题。
 - 按交付目标实现表单、搜索、分页、弹窗等交互，覆盖实际涉及的加载、空数据、失败及重复提交状态。只有需要时才接入现有 API、Redux 或 Vite Mock；不修改鉴权绕过后端，不把静态演示宣称为真实接口验证。
 - 需要正式业务路由时同步 `src/containers/index.js`，在 `src/routes.js` 兜底路由之前配置 `{ path, component, needAuth }`，其中 component 是组件函数。业务后台默认 `needAuth: true`；菜单和 reducer 按需接入，不机械创建整套模块。
 - 原型也使用当前工程入口与既有登录保护，只有明确公开的页面才取消保护。仅用于 Gallery 的模板 Preview 不必额外新增业务路由。

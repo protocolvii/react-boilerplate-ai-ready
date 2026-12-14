@@ -1,0 +1,4 @@
+# 后端的 project-hub 项目以 upstream 引用这份契约。
+mode: origin
+owner: frontend
+project: react-boilerplate-ai-ready
