@@ -18,7 +18,7 @@ const schema = z.object({
   status: z.union([z.literal(0), z.literal(1)])
 });
 
-export default function EquipmentEditor({ item, onClose, onSaved }) {
+export default function EquipmentEditor({ item, onClose, onSaved, onSaveFailure }) {
   const prefix = useId();
   const dispatch = useDispatch();
   const {
@@ -35,8 +35,9 @@ export default function EquipmentEditor({ item, onClose, onSaved }) {
     try {
       await dispatch(item.id ? updateEquipment(item.id, values) : createEquipment(values));
     } catch (rejected) {
+      if (item.id) onSaveFailure();
       const err = rejected.failure?.err;
-      if (err?.errcode === 400008) setError('code', { type: 'server', message: getErrorMessage(err) }, { shouldFocus: true });
+      if (err?.errcode === 100002) setError('code', { type: 'server', message: getErrorMessage(err) }, { shouldFocus: true });
       else toast.error(getErrorMessage(err));
       return;
     }

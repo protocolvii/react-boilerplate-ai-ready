@@ -22,7 +22,7 @@ function list(req, items) {
   const page = query.get('page') ?? '1';
   const size = query.get('per_page') ?? '10';
   const status = query.get('status');
-  if (!positive(page) || !positive(size) || ![null, '0', '1'].includes(status)) return fail(400, '分页或状态参数无效', 400003);
+  if (!positive(page) || !positive(size) || Number(size) > 100 || ![null, '0', '1'].includes(status)) return fail(400, '分页或状态参数无效', 400003);
   const keyword = (query.get('keyword') ?? '').trim().toLowerCase();
   const matches = items.filter(item => (status === null || item.status === Number(status)) && [item.code, item.name].some(value => value.toLowerCase().includes(keyword)));
   const start = (Number(page) - 1) * Number(size);
@@ -40,28 +40,29 @@ async function handle({ req, params, state }) {
     try {
       body = await readJson(req);
     } catch {
-      return fail(400, '请求体必须为有效 JSON 对象', 400006);
+      return fail(400, '请求体必须为有效 JSON 对象', 400004);
     }
     if (Object.keys(body).some(key => !['code', 'name', 'status'].includes(key))) return fail(400, '包含不可写字段', 400004);
     const { code, name, status } = body;
     if ([code, name, status].includes(undefined)) return fail(400, '请填写完整设备信息', 400001);
     if (typeof code !== 'string' || typeof name !== 'string' || !Number.isInteger(status)) return fail(400, '字段类型错误', 400002);
     if (!code.trim() || !name.trim()) return fail(400, '编号和名称不能为空', 400001);
-    if (![0, 1].includes(status)) return fail(400, '设备状态无效', 400003);
+    if ([...code].length > 64 || [...name].length > 100) return fail(400, '设备编号或名称过长', 400004);
+    if (![0, 1].includes(status)) return fail(400, '设备状态无效', req.method === 'POST' ? 400002 : 400003);
     values = { code: code.trim(), name: name.trim(), status };
   }
   let current;
   if (req.method !== 'POST') {
     if (!positive(params.id)) return fail(400, '设备 ID 无效', 400004);
     current = items.find(item => item.id === Number(params.id));
-    if (!current) return fail(404, '设备不存在', 400007);
-    if (current.is_testing) return fail(409, '检测中，暂时无法修改或删除', 400009);
+    if (!current) return fail(404, '设备不存在', 100001);
+    if (current.is_testing) return fail(409, '检测中，暂时无法修改或删除', 100003);
     if (req.method === 'DELETE') {
       items.splice(items.indexOf(current), 1);
       return { status: 204 };
     }
   }
-  if (items.some(item => item !== current && item.code.toLowerCase() === values.code.toLowerCase())) return fail(409, '设备编号已存在', 400008);
+  if (items.some(item => item !== current && item.code.toLowerCase() === values.code.toLowerCase())) return fail(409, '设备编号已存在', 100002);
   if (current) {
     Object.assign(current, values);
     return { status: 204 };

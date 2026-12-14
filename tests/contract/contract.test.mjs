@@ -115,15 +115,33 @@ test('equipment writes, filtering, pagination and conflicts match the contract',
   const password = createHash('md5').update('admin123').digest('hex');
   token = (await call('createAuthorization', { body: { username: 'admin', password } })).data.access_token;
   assert.equal((await list('?page=0')).status, 400);
+  assert.equal((await list('?per_page=101')).data.errcode, 400003);
   const initial = (await list()).data;
   const locked = initial.items.find(item => item.is_testing);
   const body = { code: 'A001', name: '一号设备', status: 0 };
-  assert.equal((await call('updateEquipment', { id: locked.id, body })).data.errcode, 400009);
-  assert.equal((await call('deleteEquipment', { id: locked.id })).data.errcode, 400009);
+  assert.equal((await call('updateEquipment', { id: locked.id, body })).data.errcode, 100003);
+  assert.equal((await call('deleteEquipment', { id: locked.id })).data.errcode, 100003);
+  for (const [input, expected] of [
+    [{ name: body.name, status: 0 }, 400001],
+    [{ code: body.code, status: 0 }, 400001],
+    [{ ...body, status: '1' }, 400002],
+    [{ ...body, status: 2 }, 400002],
+    [{ ...body, id: 1 }, 400004],
+    [{ ...body, uuid: locked.uuid }, 400004],
+    [{ ...body, is_testing: 0 }, 400004],
+    [{ ...body, code: '   ' }, 400001],
+    [{ ...body, code: 'a'.repeat(65) }, 400004],
+    [{ ...body, name: '名'.repeat(101) }, 400004]
+  ]) {
+    const result = await call('createEquipment', { body: input });
+    assert.equal(result.status, 400, JSON.stringify(input));
+    assert.equal(result.data.errcode, expected, JSON.stringify(input));
+  }
+  assert.equal((await call('updateEquipment', { id: locked.id, body: { ...body, code: initial.items[0].code } })).data.errcode, 100003);
   const create = () => call('createEquipment', { body });
   const results = await Promise.all([create(), create()]);
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
-  assert.equal(results.find(r => r.status === 409).data.errcode, 400008);
+  assert.equal(results.find(r => r.status === 409).data.errcode, 100002);
   const identity = results.find(r => r.status === 200).data;
   const { id } = identity;
   assert.deepEqual((await list('?keyword=a00&status=0')).data.items, [{ ...identity, ...body, is_testing: 0, last_test_time: null }]);
@@ -132,11 +150,15 @@ test('equipment writes, filtering, pagination and conflicts match the contract',
   assert.deepEqual(second.items, [initial.items[0]]);
   const update = changes => call('updateEquipment', { id, body: { ...body, ...changes } });
   assert.equal((await update({ status: 2 })).data.errcode, 400003);
-  assert.equal((await update({ code: locked.code })).data.errcode, 400008);
+  assert.equal((await update({ code: locked.code })).data.errcode, 100002);
   assert.equal((await update({ name: '二号设备', status: 1 })).status, 204);
   assert.equal((await list('?keyword=二号&status=1')).data.items[0].id, id);
   assert.equal((await list('?keyword=a001&status=0')).data.record_count, 0);
   assert.equal((await call('deleteEquipment', { id })).status, 204);
   assert.equal((await list('?keyword=a001')).data.record_count, 0);
-  assert.equal((await call('deleteEquipment', { id })).status, 404);
+  const missing = await call('deleteEquipment', { id });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.data.errcode, 100001);
+  assert.equal((await update({})).data.errcode, 100001);
+  assert.equal((await update({ status: 2 })).data.errcode, 400003);
 });

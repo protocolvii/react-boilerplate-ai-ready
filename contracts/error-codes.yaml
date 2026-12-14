@@ -1,0 +1,25 @@
+# 项目级错误码登记表，唯一来源。新增前先查系统级快照。
+# 推荐从 100001 顺序递增，跳过 400000-400999、100403、100404 和已用号码。
+# 业务失败一律登记在这里，不要用系统级通用码代替。
+errors:
+  - errcode: 100001
+    key: EQUIPMENT_NOT_FOUND
+    meaning: 设备不存在
+    http: 404
+    category: RESOURCE
+    trigger: 编辑、删除或查询不存在的设备
+    status: active
+  - errcode: 100002
+    key: EQUIPMENT_NUMBER_DUPLICATE
+    meaning: 设备编号已存在
+    http: 409
+    category: BUSINESS
+    trigger: 新增或编辑时编号与其他设备重复（忽略大小写、保留前导零）
+    status: active
+  - errcode: 100003
+    key: EQUIPMENT_INSPECTION_IN_PROGRESS
+    meaning: 设备检测中，禁止修改或删除
+    http: 409
+    category: BUSINESS
+    trigger: 对正在检测的设备执行编辑、状态切换或删除
+    status: active

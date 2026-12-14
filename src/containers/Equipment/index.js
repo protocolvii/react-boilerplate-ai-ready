@@ -8,8 +8,8 @@ import { StandardAdminLayout } from '@/design-system/layouts';
 import { PageHeader, PageContent, PageSection, SearchToolbar, DataTable, Pagination, ConfirmDialog, StatusIndicator } from '@/components';
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { clearEquipment, deleteEquipment, listEquipment } from './actions';
-import { selectEquipment } from './selectors';
+import { clearEquipmentList, deleteEquipment, getEquipmentList } from './actions';
+import { selectEquipmentList } from './selectors';
 import EquipmentEditor from './edit';
 
 function readQuery(params) {
@@ -28,19 +28,29 @@ export default function Equipment() {
   const [editor, setEditor] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [revision, setRevision] = useState(0);
-  const { data, error, loading } = useSelector(selectEquipment);
+  const data = useSelector(selectEquipmentList);
   const refresh = () => setRevision(value => value + 1);
   useEffect(() => {
     setDraft(query.keyword ?? '');
   }, [query.keyword]);
   useEffect(() => {
-    dispatch(listEquipment(query)).catch(() => {});
+    const corrected = new URLSearchParams(params);
+    for (const key of ['page', 'per_page', 'status', 'keyword']) {
+      if (!params.has(key)) continue;
+      if (query[key] === undefined) corrected.delete(key);
+      else corrected.set(key, query[key]);
+    }
+    if (corrected.toString() !== params.toString()) {
+      setParams(corrected, { replace: true });
+      return;
+    }
+    dispatch(getEquipmentList(query)).catch(() => {});
     return () => {
-      dispatch(clearEquipment());
+      dispatch(clearEquipmentList());
     };
-  }, [dispatch, query, revision]);
+  }, [dispatch, params, query, revision, setParams]);
   useEffect(() => {
-    if (data && data.page > Math.max(1, data.page_count)) setParams({ ...query, page: Math.max(1, data.page_count) }, { replace: true });
+    if (data.page > Math.max(1, data.page_count)) setParams({ ...query, page: Math.max(1, data.page_count) }, { replace: true });
   }, [data, query, setParams]);
 
   function search(changes) {
@@ -117,23 +127,24 @@ export default function Equipment() {
                 重置
               </Button>
             </SearchToolbar>
-            {error ? (
+            {data.failed ? (
               <div role="alert" className="flex items-center justify-center gap-3 py-10">
-                {error}
+                {data.error}
                 <Button variant="outline" onClick={refresh}>
                   重试
                 </Button>
               </div>
             ) : (
-              <DataTable columns={columns} rows={data?.items ?? []} loading={loading} caption="设备列表" emptyTitle={query.keyword || query.status !== undefined ? '没有符合条件的设备' : '暂无设备'} />
+              <DataTable columns={columns} rows={data.items} loading={data.isFetching} caption="设备列表" emptyTitle={query.keyword || query.status !== undefined ? '没有符合条件的设备' : '暂无设备'} />
             )}
-            {data && <Pagination page={data.page} perPage={data.per_page} total={data.record_count} onChange={(page, per_page) => setParams({ ...query, page, per_page })} />}
+            {data.page !== undefined && <Pagination page={data.page} perPage={data.per_page} total={data.record_count} onChange={(page, per_page) => setParams({ ...query, page, per_page })} />}
           </div>
         </PageSection>
       </PageContent>
       {editor && (
         <EquipmentEditor
           item={editor}
+          onSaveFailure={refresh}
           onClose={() => setEditor(null)}
           onSaved={() => {
             if (!editor.id) {
@@ -151,13 +162,20 @@ export default function Equipment() {
           title="删除设备"
           description={`确定删除「${removing.name}」（${removing.code}）吗？`}
           confirmLabel="删除"
+          getErrorMessage={rejected => {
+            const err = rejected?.failure?.err;
+            if (err?.errcode === 100003) return err.errmsg || '设备检测中，禁止删除';
+          }}
           onOpenChange={open => {
             if (!open) setRemoving(null);
           }}
           onConfirm={async () => {
-            await dispatch(deleteEquipment(removing.id));
+            try {
+              await dispatch(deleteEquipment(removing.id));
+            } finally {
+              refresh();
+            }
             toast.success('设备已删除');
-            refresh();
           }}
         />
       )}

@@ -1,6 +1,6 @@
 openapi: 3.1.1
 info:
-  title: 鉴权与用户接口
+  title: 设备管理接口
   version: 0.1.0
 servers:
   - url: /api
@@ -134,7 +134,7 @@ paths:
           description: 参数错误
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/ListEquipmentInvalidQuery' }
         '401':
           description: 登录已失效
           content:
@@ -160,7 +160,7 @@ paths:
           description: 参数错误
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/CreateEquipmentInvalidInput' }
         '401':
           description: 登录已失效
           content:
@@ -170,7 +170,7 @@ paths:
           description: 编号重复
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/CreateEquipmentDuplicate' }
   /equipment/{id}:
     parameters:
       - name: id
@@ -194,7 +194,7 @@ paths:
           description: 参数错误
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/UpdateEquipmentInvalidInput' }
         '401':
           description: 登录已失效
           content:
@@ -204,12 +204,12 @@ paths:
           description: 设备不存在
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/UpdateEquipmentNotFound' }
         '409':
           description: 编号重复或设备检测中
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/UpdateEquipmentConflict' }
     delete:
       tags: [设备管理]
       operationId: deleteEquipment
@@ -222,7 +222,7 @@ paths:
           description: 参数错误
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/DeleteEquipmentInvalidId' }
         '401':
           description: 登录已失效
           content:
@@ -232,12 +232,12 @@ paths:
           description: 设备不存在
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/DeleteEquipmentNotFound' }
         '409':
           description: 设备检测中
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EquipmentError' }
+              schema: { $ref: '#/components/schemas/DeleteEquipmentLocked' }
 components:
   securitySchemes:
     accessToken:
@@ -318,11 +318,11 @@ components:
         errcode: { type: integer, const: 100403 }
         errmsg: { type: string }
     Page: { type: integer, minimum: 1, default: 1 }
-    PageSize: { type: integer, minimum: 1, default: 10 }
+    PageSize: { type: integer, minimum: 1, maximum: 100, default: 10 }
     EquipmentId: { type: integer, minimum: 1 }
     EquipmentKeyword: { type: string, description: 设备编号或名称 }
-    EquipmentCode: { type: string, pattern: '\S' }
-    EquipmentName: { type: string, pattern: '\S' }
+    EquipmentCode: { type: string, minLength: 1, maxLength: 64, description: 写入时去除首尾空白且结果不得为空, pattern: '\S' }
+    EquipmentName: { type: string, minLength: 1, maxLength: 100, description: 写入时去除首尾空白且结果不得为空, pattern: '\S' }
     EquipmentStatus: { type: integer, enum: [0, 1], description: 0 停用，1 启用 }
     EquipmentIdentity:
       type: object
@@ -363,10 +363,64 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Equipment' }
-    EquipmentError:
+    EquipmentErrorBase:
       type: object
       additionalProperties: false
       required: [errcode, errmsg]
       properties:
-        errcode: { type: integer, enum: [400001, 400002, 400003, 400004, 400006, 400007, 400008, 400009] }
+        errcode: { type: integer }
         errmsg: { type: string }
+    ListEquipmentInvalidQuery:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, const: 400003 }
+    CreateEquipmentInvalidInput:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, enum: [400001, 400002, 400004] }
+    CreateEquipmentDuplicate:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, const: 100002 }
+    UpdateEquipmentInvalidInput:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, enum: [400001, 400002, 400003, 400004] }
+    UpdateEquipmentNotFound:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, const: 100001 }
+    UpdateEquipmentConflict:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, enum: [100002, 100003] }
+    DeleteEquipmentInvalidId:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, const: 400004 }
+    DeleteEquipmentNotFound:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, const: 100001 }
+    DeleteEquipmentLocked:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentErrorBase'
+        - type: object
+          properties:
+            errcode: { type: integer, const: 100003 }

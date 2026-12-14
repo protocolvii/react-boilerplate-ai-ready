@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '../ui/alert-dialog';
-export default function ConfirmDialog({ open, onOpenChange, title = '确认操作', description, onConfirm, confirmLabel = '确认' }) {
+export default function ConfirmDialog({ open, onOpenChange, title = '确认操作', description, onConfirm, getErrorMessage, confirmLabel = '确认' }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -34,8 +34,8 @@ export default function ConfirmDialog({ open, onOpenChange, title = '确认操�
               try {
                 await onConfirm();
                 onOpenChange(false);
-              } catch {
-                setError('操作失败，请重试。');
+              } catch (reason) {
+                setError(getErrorMessage?.(reason) || '操作失败，请重试。');
               } finally {
                 setPending(false);
               }
