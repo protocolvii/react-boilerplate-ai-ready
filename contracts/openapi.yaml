@@ -105,6 +105,139 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Unauthorized' }
+  /equipment:
+    get:
+      tags: [设备管理]
+      operationId: listEquipment
+      security:
+        - accessToken: []
+      parameters:
+        - name: page
+          in: query
+          schema: { $ref: '#/components/schemas/Page' }
+        - name: per_page
+          in: query
+          schema: { $ref: '#/components/schemas/PageSize' }
+        - name: keyword
+          in: query
+          schema: { $ref: '#/components/schemas/EquipmentKeyword' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/EquipmentStatus' }
+      responses:
+        '200':
+          description: 设备列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentList' }
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+        '401':
+          description: 登录已失效
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+    post:
+      tags: [设备管理]
+      operationId: createEquipment
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentInput' }
+      responses:
+        '200':
+          description: 设备已新增
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentIdentity' }
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+        '401':
+          description: 登录已失效
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+        '409':
+          description: 编号重复
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+  /equipment/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/EquipmentId' }
+    put:
+      tags: [设备管理]
+      operationId: updateEquipment
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentInput' }
+      responses:
+        '204':
+          description: 设备已更新
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+        '401':
+          description: 登录已失效
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+        '404':
+          description: 设备不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+        '409':
+          description: 编号重复或设备检测中
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+    delete:
+      tags: [设备管理]
+      operationId: deleteEquipment
+      security:
+        - accessToken: []
+      responses:
+        '204':
+          description: 设备已删除
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+        '401':
+          description: 登录已失效
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+        '404':
+          description: 设备不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
+        '409':
+          description: 设备检测中
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentError' }
 components:
   securitySchemes:
     accessToken:
@@ -183,4 +316,57 @@ components:
       required: [errcode, errmsg]
       properties:
         errcode: { type: integer, const: 100403 }
+        errmsg: { type: string }
+    Page: { type: integer, minimum: 1, default: 1 }
+    PageSize: { type: integer, minimum: 1, default: 10 }
+    EquipmentId: { type: integer, minimum: 1 }
+    EquipmentKeyword: { type: string, description: 设备编号或名称 }
+    EquipmentCode: { type: string, pattern: '\S' }
+    EquipmentName: { type: string, pattern: '\S' }
+    EquipmentStatus: { type: integer, enum: [0, 1], description: 0 停用，1 启用 }
+    EquipmentIdentity:
+      type: object
+      additionalProperties: false
+      required: [id, uuid]
+      properties:
+        id: { $ref: '#/components/schemas/EquipmentId' }
+        uuid: { type: string, format: uuid }
+    EquipmentInput:
+      type: object
+      additionalProperties: false
+      required: [code, name, status]
+      properties:
+        code: { $ref: '#/components/schemas/EquipmentCode' }
+        name: { $ref: '#/components/schemas/EquipmentName' }
+        status: { $ref: '#/components/schemas/EquipmentStatus' }
+    Equipment:
+      type: object
+      additionalProperties: false
+      required: [id, uuid, code, name, status, is_testing, last_test_time]
+      properties:
+        id: { $ref: '#/components/schemas/EquipmentId' }
+        uuid: { type: string, format: uuid }
+        code: { $ref: '#/components/schemas/EquipmentCode' }
+        name: { $ref: '#/components/schemas/EquipmentName' }
+        status: { $ref: '#/components/schemas/EquipmentStatus' }
+        is_testing: { type: integer, enum: [0, 1], description: 0 未在检测，1 检测中 }
+        last_test_time: { type: [string, 'null'], format: date-time }
+    EquipmentList:
+      type: object
+      additionalProperties: false
+      required: [page, per_page, record_count, page_count, items]
+      properties:
+        page: { $ref: '#/components/schemas/Page' }
+        per_page: { $ref: '#/components/schemas/PageSize' }
+        record_count: { type: integer, minimum: 0 }
+        page_count: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Equipment' }
+    EquipmentError:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, enum: [400001, 400002, 400003, 400004, 400006, 400007, 400008, 400009] }
         errmsg: { type: string }

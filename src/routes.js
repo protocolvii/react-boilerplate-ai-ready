@@ -1,13 +1,16 @@
 import React from 'react';
-import { Route, Routes } from 'react-router-dom';
-import { App, DesignPlayground, PrivateRoute, Start, GettingStarted, NotFound, Login, ChangePassword } from './containers';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { App, DesignPlayground, PrivateRoute, Equipment, GettingStarted, NotFound, Login, ChangePassword } from './containers';
+
+const Home = () => <Navigate to="/equipment" replace />;
 
 export const routes = [
   {
     path: '/*',
     component: App,
     routes: [
-      { path: '/', component: import.meta.env.DEV ? GettingStarted : Start, needAuth: true },
+      { path: '/', component: Home, needAuth: true },
+      { path: '/equipment', component: Equipment, needAuth: true },
       { path: '/change-password', component: ChangePassword, needAuth: true },
       { path: '/login', component: Login },
       ...(import.meta.env.DEV

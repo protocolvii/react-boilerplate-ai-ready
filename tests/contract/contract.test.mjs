@@ -88,3 +88,55 @@ test('通过实际请求校验鉴权和用户接口的成功与错误响应', as
   await request('deleteAuthorization', 200, { id: session.id });
   await request('getCurrentUser', 401, { token });
 });
+
+test('equipment writes, filtering, pagination and conflicts match the contract', async t => {
+  const middleware = createMockMiddleware();
+  const server = createServer((req, res) => middleware(req, res, () => res.writeHead(404).end()));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}${contract.servers[0].url}`;
+  let token;
+  async function call(operationId, { id, body, query = '' } = {}) {
+    const { method, path } = operations.get(operationId);
+    const res = await fetch(base + path.replace('{id}', id) + query, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body)
+    });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : undefined;
+    assertApiResponse(operationId, res.status, data);
+    return { status: res.status, data };
+  }
+
+  const list = query => call('listEquipment', { query });
+  assert.equal((await list()).status, 401);
+  const password = createHash('md5').update('admin123').digest('hex');
+  token = (await call('createAuthorization', { body: { username: 'admin', password } })).data.access_token;
+  assert.equal((await list('?page=0')).status, 400);
+  const initial = (await list()).data;
+  const locked = initial.items.find(item => item.is_testing);
+  const body = { code: 'A001', name: '一号设备', status: 0 };
+  assert.equal((await call('updateEquipment', { id: locked.id, body })).data.errcode, 400009);
+  assert.equal((await call('deleteEquipment', { id: locked.id })).data.errcode, 400009);
+  const create = () => call('createEquipment', { body });
+  const results = await Promise.all([create(), create()]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  assert.equal(results.find(r => r.status === 409).data.errcode, 400008);
+  const identity = results.find(r => r.status === 200).data;
+  const { id } = identity;
+  assert.deepEqual((await list('?keyword=a00&status=0')).data.items, [{ ...identity, ...body, is_testing: 0, last_test_time: null }]);
+  const second = (await list('?page=2&per_page=1')).data;
+  assert.equal(second.page_count, initial.record_count + 1);
+  assert.deepEqual(second.items, [initial.items[0]]);
+  const update = changes => call('updateEquipment', { id, body: { ...body, ...changes } });
+  assert.equal((await update({ status: 2 })).data.errcode, 400003);
+  assert.equal((await update({ code: locked.code })).data.errcode, 400008);
+  assert.equal((await update({ name: '二号设备', status: 1 })).status, 204);
+  assert.equal((await list('?keyword=二号&status=1')).data.items[0].id, id);
+  assert.equal((await list('?keyword=a001&status=0')).data.record_count, 0);
+  assert.equal((await call('deleteEquipment', { id })).status, 204);
+  assert.equal((await list('?keyword=a001')).data.record_count, 0);
+  assert.equal((await call('deleteEquipment', { id })).status, 404);
+});
