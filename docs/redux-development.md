@@ -1,6 +1,29 @@
 # Redux 模块与异步接口开发
 
-业务数据沿用 React Redux + Redux Thunk + redux-act-reducer + Immer + Reselect。新增异步业务先读本文相关章节，再检查接口协议和目标模块源码；不引入第二套请求 / 状态框架，不把 UI 库的表单 API 混进 Redux。
+## 新增列表页必读
+
+1. 先查契约和已有领域，api、actions、reducer、selectors 四文件按需裁剪。
+2. 普通列表复制[普通模板](templates/redux/basic/)，同一槽可能并发时复制 [requestId 模板](templates/redux/requestId/)。
+3. 按[命名映射](#文件分工与命名映射)替换领域名。列表沿用以下顺序。
+   `getArticleList → GET_ARTICLE_LIST → ARTICLE_GET_ARTICLE_LIST → getArticleListApi`。
+4. 不直接照搬 operationId 作为 action 名。标准操作使用完整命名和具名常量。
+5. API、action、selector 优先具名导出，reducer 默认导出。
+6. 普通异步用 createActionAsync，API 业务参数在前，末尾是 dispatch 和 getState。
+7. reducer 显式声明初值，分别实现 REQUEST、SUCCESS、FAILURE。
+8. 分页组合用 createSelector，返回分页五字段、isFetching 和 failed。
+9. 在 src/reducers.js 注册 reducer，与根 selector 读取的节点对齐。
+10. 处理 dispatch 的 reject，同一错误只提示一次。
+11. 完成后运行 `npm run test:redux`，再验证实际交互。
+
+## 例外索引
+
+- [局部 UI、临时结果和共享状态](#先判断放在哪里)
+- [URL 默认值和非法参数](#url-就是页面状态)
+- [编辑回填](#详情和编辑回填)、[保存反馈](#保存关闭与成功反馈)、[删除和行操作](#删除和行操作)
+- [关联子列表与跨模块复用](#选项关联子列表和跨模块)
+- [普通 thunk 与多步操作](#普通-thunk-与多步操作)
+- [快速切换、清理和退出](#清理退出与并发边界)
+- [错误反馈与历史接口](#错误反馈与现有能力边界)
 
 ## 先判断放在哪里
 
@@ -15,7 +38,7 @@
 
 完整业务页面的列表、详情和增删改默认使用领域四文件套路；局部短期结果才选择普通 thunk，不因只在一个页面出现就绕开已有领域模块。一个模块代表业务领域，不代表单一页面。入口页、详情和嵌套业务页可以复用同一领域 action / selector；纯视图通过 props 接收数据、loading 和事件，不偷偷发另一套请求。
 
-## 文件与命名套路
+## 文件分工与命名映射
 
 ```text
 src/containers/Article/
@@ -32,38 +55,36 @@ src/containers/Article/
 ```
 
 - 目录 PascalCase，文件沿用以上小写名称，全部业务源码为 JavaScript `.js`。先判断已有模块归属，再新增目录。
-- action type 使用领域大写前缀，如 `ARTICLE_GET_ARTICLE_LIST`；函数使用 `getArticleList`、`getArticleDetail`、`createArticle`、`updateArticle`、`deleteArticle`；API 函数对应加 `Api` 后缀。
-- 多词领域如 `GasCylinder`：状态节点 `gasCylinder`，前缀 `GAS_CYLINDER`。普通 action 参数命名与 reducer 读取字段一致。
-- api、action、selector 优先 named export，reducer 与页面 default export；模块内相对导入，跨模块按当前别名约定。
-- 下文 Article 是可裁剪模板，不是已接入的业务模块。`/article` 和响应字段是示例契约，不代表脚手架已有接口；接口清单以 `contracts/openapi.yaml` 为准，按[契约维护](contract-development.md)同步更新业务规格与 Mock。
+
+| 操作       | 契约 operationId | Redux action 函数 | 常量标识符         | action type 实际值         | API 函数            |
+| ---------- | ---------------- | ----------------- | ------------------ | -------------------------- | ------------------- |
+| 列表       | listArticles     | getArticleList    | GET_ARTICLE_LIST   | ARTICLE_GET_ARTICLE_LIST   | getArticleListApi   |
+| 详情       | getArticle       | getArticleDetail  | GET_ARTICLE_DETAIL | ARTICLE_GET_ARTICLE_DETAIL | getArticleDetailApi |
+| 新增       | createArticle    | createArticle     | CREATE_ARTICLE     | ARTICLE_CREATE_ARTICLE     | createArticleApi    |
+| 更新       | updateArticle    | updateArticle     | UPDATE_ARTICLE     | ARTICLE_UPDATE_ARTICLE     | updateArticleApi    |
+| 删除       | deleteArticle    | deleteArticle     | DELETE_ARTICLE     | ARTICLE_DELETE_ARTICLE     | deleteArticleApi    |
+| 清空列表   | —                | clearArticleList  | CLEAR_ARTICLE_LIST | ARTICLE_CLEAR_ARTICLE_LIST | —                   |
+| 清空错误   | —                | clearError        | CLEAR_ERROR        | ARTICLE_CLEAR_ERROR        | —                   |
+| 重置提交   | —                | resetSubmit       | RESET_SUBMIT       | ARTICLE_RESET_SUBMIT       | —                   |
+| 初始化领域 | —                | initData          | INIT_DATA          | ARTICLE_INIT_DATA          | —                   |
+
+- 可以裁剪操作，已使用的操作必须保留完整命名。禁止缩写领域名或语义，如 `LIST`、`CLEAR`、`CREATE`、`EQUIPMENT_LIST`。前缀和常量重复领域名是有意设计。
+- 契约与 Redux 各按本层规则命名，保留 operationId，API 函数名为 Redux action 名加 `Api`。
+- 多词领域 `GasCylinder` 注册到 `gasCylinder`，前缀 `GAS_CYLINDER`。列表对应 `listGasCylinders → getGasCylinderList → GET_GAS_CYLINDER_LIST → GAS_CYLINDER_GET_GAS_CYLINDER_LIST → getGasCylinderListApi`。
+- 模块内相对导入。Article 和 /article 仅为示例，真实接口以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。
 
 ## 四文件模板
 
+| 场景         | 请求                                       | 操作                                               | 状态                                               | 派生数据                                               |
+| ------------ | ------------------------------------------ | -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
+| 普通列表     | [api.js](templates/redux/basic/api.js)     | [actions.js](templates/redux/basic/actions.js)     | [reducer.js](templates/redux/basic/reducer.js)     | [selectors.js](templates/redux/basic/selectors.js)     |
+| 列表可能并发 | [api.js](templates/redux/requestId/api.js) | [actions.js](templates/redux/requestId/actions.js) | [reducer.js](templates/redux/requestId/reducer.js) | [selectors.js](templates/redux/requestId/selectors.js) |
+
+requestId 模板只保护列表请求。详情、关联列表等若也有并发，按[并发边界](#清理退出与并发边界)分别管理请求归属。
+
 仅复制本次需要的操作。业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据。列表返回 `{ items, page, per_page, record_count, page_count }`，详情返回 `{ id, uuid, name, status, publish_time }`，新增返回 `{ id, uuid }`。更新、删除返回 204，不读取响应体。实际字段不同就在边界显式适配，不用空数组伪装协议正确。
 
-现有鉴权接口属于历史协议，见 `contracts/openapi.yaml` 中对应操作的 `x-legacy` 标记（建约时补录）。
-
-### api.js
-
-```js
-import { request } from '@/utils/api';
-
-export const getArticleListApi = (options, dispatch, getState) => {
-  const qs = { page: options.page ?? 1, per_page: options.per_page ?? 10 };
-  if (options.name?.trim()) qs.name = options.name.trim();
-  if (options.status !== undefined && options.status !== null && options.status !== '') qs.status = options.status;
-  if (options.is_enabled !== undefined && options.is_enabled !== null && options.is_enabled !== '') qs.is_enabled = options.is_enabled;
-  return request({ endpoint: '/article', method: 'GET', qs }, dispatch, getState);
-};
-
-export const getArticleDetailApi = (id, dispatch, getState) => request({ endpoint: `/article/${encodeURIComponent(id)}`, method: 'GET' }, dispatch, getState);
-
-export const createArticleApi = (values, dispatch, getState) => request({ endpoint: '/article', method: 'POST', body: values }, dispatch, getState);
-
-export const updateArticleApi = (id, values, dispatch, getState) => request({ endpoint: `/article/${encodeURIComponent(id)}`, method: 'PUT', body: values }, dispatch, getState);
-
-export const deleteArticleApi = (id, dispatch, getState) => request({ endpoint: `/article/${encodeURIComponent(id)}`, method: 'DELETE' }, dispatch, getState);
-```
+现有鉴权接口属于历史协议，见 `contracts/openapi.yaml` 中对应操作的 `x-legacy` 标记。
 
 参数顺序是约定的一部分：
 
@@ -78,218 +99,7 @@ createActionAsync 按调用参数原样展开，末尾才附加 dispatch、getSt
 
 API 只组织请求，不 Toast、不跳转、不修改 reducer。直接返回 request Promise，只有确需转换响应或额外处理时才 await；不写仅包一层 `Promise.resolve / reject` 的 try/catch。不要把 `0`、`false` 当作无过滤条件；null、空字符串与“全部”的含义按契约处理。`endpoint` 不加代理前缀 `/api`，不用 fetch、自取 token 或修改鉴权流程；请求参数与错误协议见 [业务开发指南](development.md#请求鉴权与异步错误)。
 
-### actions.js
-
-```js
-import { createAction, createActionAsync } from 'redux-act-reducer';
-import { getArticleListApi, getArticleDetailApi, createArticleApi, updateArticleApi, deleteArticleApi } from './api';
-
-const prefix = 'ARTICLE';
-export const GET_ARTICLE_LIST = `${prefix}_GET_ARTICLE_LIST`;
-export const GET_ARTICLE_DETAIL = `${prefix}_GET_ARTICLE_DETAIL`;
-export const CREATE_ARTICLE = `${prefix}_CREATE_ARTICLE`;
-export const UPDATE_ARTICLE = `${prefix}_UPDATE_ARTICLE`;
-export const DELETE_ARTICLE = `${prefix}_DELETE_ARTICLE`;
-export const CLEAR_ERROR = `${prefix}_CLEAR_ERROR`;
-export const CLEAR_ARTICLE_LIST = `${prefix}_CLEAR_ARTICLE_LIST`;
-export const RESET_SUBMIT = `${prefix}_RESET_SUBMIT`;
-export const INIT_DATA = `${prefix}_INIT_DATA`;
-
-export const clearError = createAction(CLEAR_ERROR);
-export const clearArticleList = createAction(CLEAR_ARTICLE_LIST);
-export const resetSubmit = createAction(RESET_SUBMIT);
-export const initData = createAction(INIT_DATA);
-export const getArticleList = createActionAsync(GET_ARTICLE_LIST, getArticleListApi);
-export const getArticleDetail = createActionAsync(GET_ARTICLE_DETAIL, getArticleDetailApi);
-export const createArticle = createActionAsync(CREATE_ARTICLE, createArticleApi);
-export const updateArticle = createActionAsync(UPDATE_ARTICLE, updateArticleApi);
-export const deleteArticle = createActionAsync(DELETE_ARTICLE, deleteArticleApi);
-```
-
 携带本地参数时显式命名，例如 `createAction(SET_SELECTED_ID, 'id')`，reducer 读取 `action.id`；不能照搬其他库的 payload 约定。不要额外定义 `_REQUEST / _SUCCESS / _FAILURE` 三套 type，也不要为普通请求重复手写三阶段 thunk。
-
-### reducer.js
-
-```js
-import { produce } from 'immer';
-import { createReducer } from 'redux-act-reducer';
-import { getErrorMessage } from '@/utils/error';
-import { GET_ARTICLE_LIST, GET_ARTICLE_DETAIL, CREATE_ARTICLE, UPDATE_ARTICLE, DELETE_ARTICLE, CLEAR_ERROR, CLEAR_ARTICLE_LIST, RESET_SUBMIT, INIT_DATA } from './actions';
-
-const initialState = {
-  items: [],
-  page: 1,
-  per_page: 10,
-  page_count: 1,
-  record_count: 0,
-  isFetching: false,
-  listFailed: false,
-  currentArticle: null,
-  detailFetching: false,
-  detailFailed: false,
-  submitting: false,
-  editSuccess: false,
-  deleting: false,
-  error: ''
-};
-
-const reducer = createReducer(
-  {
-    [CLEAR_ERROR](state) {
-      return produce(state, draft => {
-        draft.error = '';
-      });
-    },
-    [RESET_SUBMIT](state) {
-      return produce(state, draft => {
-        draft.editSuccess = false;
-      });
-    },
-    [CLEAR_ARTICLE_LIST](state) {
-      return produce(state, draft => {
-        draft.items = [];
-        draft.page = 1;
-        draft.per_page = 10;
-        draft.page_count = 1;
-        draft.record_count = 0;
-        draft.isFetching = false;
-        draft.listFailed = false;
-      });
-    },
-    [INIT_DATA]() {
-      return initialState;
-    },
-    [GET_ARTICLE_LIST](state, action) {
-      return {
-        REQUEST() {
-          return produce(state, draft => {
-            draft.isFetching = true;
-            draft.listFailed = false;
-            draft.error = '';
-          });
-        },
-        SUCCESS() {
-          return produce(state, draft => {
-            const data = action.res.body;
-            draft.isFetching = false;
-            draft.listFailed = false;
-            draft.items = data.items;
-            draft.page = data.page;
-            draft.per_page = data.per_page;
-            draft.record_count = data.record_count;
-            draft.page_count = data.page_count;
-          });
-        },
-        FAILURE() {
-          return produce(state, draft => {
-            draft.isFetching = false;
-            draft.listFailed = true;
-            draft.error = getErrorMessage(action.err);
-          });
-        }
-      };
-    },
-    [GET_ARTICLE_DETAIL](state, action) {
-      return {
-        REQUEST() {
-          return produce(state, draft => {
-            draft.currentArticle = null;
-            draft.detailFetching = true;
-            draft.detailFailed = false;
-            draft.error = '';
-          });
-        },
-        SUCCESS() {
-          return produce(state, draft => {
-            const data = action.res.body;
-            draft.currentArticle = { id: data.id, name: data.name, status: data.status };
-            draft.detailFetching = false;
-            draft.detailFailed = false;
-          });
-        },
-        FAILURE() {
-          return produce(state, draft => {
-            draft.detailFetching = false;
-            draft.detailFailed = true;
-            draft.error = getErrorMessage(action.err);
-          });
-        }
-      };
-    },
-    [CREATE_ARTICLE](state, action) {
-      return {
-        REQUEST() {
-          return produce(state, draft => {
-            draft.submitting = true;
-            draft.editSuccess = false;
-            draft.error = '';
-          });
-        },
-        SUCCESS() {
-          return produce(state, draft => {
-            draft.submitting = false;
-            draft.editSuccess = true;
-          });
-        },
-        FAILURE() {
-          return produce(state, draft => {
-            draft.submitting = false;
-            draft.editSuccess = false;
-            draft.error = getErrorMessage(action.err);
-          });
-        }
-      };
-    },
-    [UPDATE_ARTICLE](state, action) {
-      return {
-        REQUEST() {
-          return produce(state, draft => {
-            draft.submitting = true;
-            draft.editSuccess = false;
-            draft.error = '';
-          });
-        },
-        SUCCESS() {
-          return produce(state, draft => {
-            draft.submitting = false;
-            draft.editSuccess = true;
-          });
-        },
-        FAILURE() {
-          return produce(state, draft => {
-            draft.submitting = false;
-            draft.editSuccess = false;
-            draft.error = getErrorMessage(action.err);
-          });
-        }
-      };
-    },
-    [DELETE_ARTICLE](state, action) {
-      return {
-        REQUEST() {
-          return produce(state, draft => {
-            draft.deleting = true;
-            draft.error = '';
-          });
-        },
-        SUCCESS() {
-          return produce(state, draft => {
-            draft.deleting = false;
-          });
-        },
-        FAILURE() {
-          return produce(state, draft => {
-            draft.deleting = false;
-            draft.error = getErrorMessage(action.err);
-          });
-        }
-      };
-    }
-  },
-  initialState
-);
-export default reducer;
-```
 
 保留嵌套三阶段 + produce 的明确写法。所有参与渲染的字段在初值声明，成功按协议逐字段更新；不把响应 body 的任意键整包写进状态。列表、详情、提交、删除、下拉选项和子列表按实际并发关系分别管理 pending；不能因为新增成功就把另一个列表请求的 loading 关掉。
 
@@ -298,34 +108,6 @@ export default reducer;
 - `CLEAR_ARTICLE_LIST` 只清列表，`INIT_DATA` 重置整个领域；共享模块不要在每个子组件挂载时全部重置。
 - 清理状态不等于取消请求；同一槽可能并发时按后面的 requestId 分支处理，不能认为 initData 可阻止旧响应回来。
 - 默认翻页替换 items；只有明确的“加载更多”才追加，并另行处理重置、去重和页序，不能将自动 concat 当成所有列表的规则。
-
-### selectors.js
-
-```js
-import { createSelector } from 'reselect';
-
-export const selectArticle = state => state.article;
-export const selectError = createSelector(selectArticle, data => data.error);
-export const selectIsFetching = createSelector(selectArticle, data => data.isFetching);
-export const selectListFailed = createSelector(selectArticle, data => data.listFailed);
-export const selectSubmitting = createSelector(selectArticle, data => data.submitting);
-export const selectDeleting = createSelector(selectArticle, data => data.deleting);
-export const selectEditSuccess = createSelector(selectArticle, data => data.editSuccess);
-export const selectArticleList = createSelector(selectArticle, data => ({
-  items: data.items,
-  page: data.page,
-  per_page: data.per_page,
-  page_count: data.page_count,
-  record_count: data.record_count,
-  isFetching: data.isFetching,
-  failed: data.listFailed
-}));
-export const selectCurrentArticle = createSelector(selectArticle, data => ({
-  data: data.currentArticle,
-  isFetching: data.detailFetching,
-  failed: data.detailFailed
-}));
-```
 
 组合对象在 createSelector 的结果函数中构造，组件不重复拼分页字段，也不假设所有查询都用顶层 isFetching。不能用 `state.article || {}` 隐藏漏注册；按新模块初值保证数据类型。对同一状态反复调用 selector，应获得稳定的组合结果引用。
 
@@ -470,7 +252,7 @@ export const deleteArticleOnce = id => (dispatch, getState) => deleteArticleApi(
 
 ## 清理、退出与并发边界
 
-模板适用于一个状态槽只有一份有效请求的基础流程。快速搜索、连续翻页、详情 A → B、父级选项切换或离开后重入，都可能产生旧响应覆盖新结果；遇到这些触发条件应补充请求归属保护。
+普通模板适用于一个状态槽只有一份有效请求的基础流程。快速搜索、连续翻页、详情 A → B、父级选项切换或离开后重入，都可能产生旧响应覆盖新结果；遇到这些触发条件应补充请求归属保护。
 
 - 不用 `if (isFetching) return` 阻止新的搜索，也不只在组件里 ignore 通知；旧响应仍可能写进 reducer。
 - 默认 createActionAsync 的三阶段 action 没有 args / requestId。需要 reducer 判断新旧时，在对应模块用少量普通 thunk 显式派发同 type、subType，并给 REQUEST / SUCCESS / FAILURE 都附加 requestId；保持相同 Promise 返回约定便于调用方复用。
@@ -498,6 +280,7 @@ export const deleteArticleOnce = id => (dispatch, getState) => deleteArticleApi(
 | 页面     | 注册 reducer / selector 对齐，路由与菜单按需接入，加载 / 失败 / 空 / 重试具备      |
 | 操作     | 处理 reject，成功反馈只处理一次，保存失败保留输入，删除后保留查询并修正页码        |
 | 生命周期 | 进入 / 切换 / 关闭的清理范围明确，旧成功不触发跳转，并发时防过期响应               |
+| 机检     | 运行 `npm run test:redux`，修复错误并核查警告                                      |
 | 验证     | 相关 reducer / selector / API 参数测试；重要流程 Playwright，缺后端使用同协议 Mock |
 
 测试沿用现有 Vitest 配置与 Vite 别名；当前 redux-act-reducer 解析到安装包的 src，不另建一套模块解析或增补无关工具依赖。
