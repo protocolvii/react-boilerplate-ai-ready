@@ -87,11 +87,20 @@ components:
 
 ## 错误码与错误响应
 
-按[接口设计规范](api-conventions.md#错误)先查系统级 `handbook/ERROR-CODES.yaml`，再查项目级 `contracts/error-codes.yaml`。系统级定义不复制到项目。以下示例假设项目首次登记文章删除冲突。
+根据错误来源选择登记表，详见[接口设计规范](api-conventions.md#错误)。系统级查 `handbook/ERROR-CODES.yaml`，业务失败一律查项目级 `contracts/error-codes.yaml`。系统级定义不复制到项目。
+
+删除文章接口的 HTTP 404 使用项目级码 `ARTICLE_NOT_FOUND`，因为「文章不存在」属于业务失败。`400007` 仅用于框架层请求的目标资源本身不存在。
 
 ```yaml
 errors:
   - errcode: 100001
+    key: ARTICLE_NOT_FOUND
+    meaning: 文章不存在
+    http: 404
+    category: RESOURCE
+    tags: [article]
+    status: active
+  - errcode: 100002
     key: ARTICLE_DELETE_BLOCKED
     meaning: 已发布的文章禁止删除
     http: 409
@@ -137,20 +146,20 @@ components:
       additionalProperties: false
       required: [errcode, errmsg]
       properties:
-        errcode: { type: integer, const: 400007 }
+        errcode: { type: integer, const: 100001 }
         errmsg: { type: string }
     DeleteArticleBlocked:
       type: object
       additionalProperties: false
       required: [errcode, errmsg]
       properties:
-        errcode: { type: integer, const: 100001 }
+        errcode: { type: integer, const: 100002 }
         errmsg: { type: string }
 ```
 
 ### 新增与废弃
 
-1. 描述触发条件、预期 HTTP 状态和调用方处理方式。依次查系统级和项目级登记表，同义复用。
+1. 描述触发条件、预期 HTTP 状态和调用方处理方式。按错误来源查对应层的登记表，同层同义共用已有码。
 2. 确需新增项目级码时，推荐从 `100001` 顺序取号，跳过系统保留位置和已用号码。确定业务 `key`，写入项目登记表。
 3. 更新 OpenAPI 对应操作，再更新 `contracts/modules/<domain>.md` 的触发条件、模拟响应和用例。
 4. 后端实现后进行契约检查，随契约合并请求评审，无需架构师逐号批准。系统级新增须另提方案，由公共规范维护者批准，禁止自动扩充。
