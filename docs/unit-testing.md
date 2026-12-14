@@ -20,7 +20,8 @@
 组件测试使用 `.test.jsx` 表达测试中的 JSX；项目业务组件继续使用 `.js`，官方 shadcn/ui 文件保持 `.jsx`，不批量改名。纯逻辑测试使用 `.test.js`，全部是 JavaScript。
 
 ```bash
-npm test                  # Vitest + 现有 Node 设计/导航 + Mock HTTP 测试
+npm test                   # Redux 规范 → Vitest → 设计/导航 → Mock HTTP → 契约
+npm run test:redux         # 自动扫描领域，直接解析两套模板并运行正反例，警告不阻断
 npm run test:vitest        # 一次执行全部 Vitest 测试（CI 可用）
 npm run test:unit          # 仅纯逻辑测试
 npm run test:components    # 仅 RTL 组件测试
@@ -29,6 +30,8 @@ npm run test:design        # 原有 Node 设计/数据测试
 npm run test:mock          # 原有 Mock HTTP 测试，需要本地端口监听权限
 npm run test:e2e           # 独立运行 Playwright，不包含在 npm test 中
 ```
+
+`test:redux` 使用 Node Test Runner，扫描 `src/containers/*/` 直属的 api、actions、reducer、selectors 文件，任一文件即可纳入。另直接解析[两套模板](templates/redux/)并运行内存正反例。ERROR 会阻断汇总测试，WARN 需要人工核对。命名见[跨层映射表](redux-development.md#文件分工与命名映射)。
 
 本配置使用兼容项目既有 Node 22.12 / 24.0 要求的 jsdom 28，不因测试抬高项目的 Node 最低版本；显式导入 Vitest API，不依赖全局 describe/it/expect。`tests/setup.js` 提供 jest-dom 匹配器；每个测试结束后 cleanup DOM、清理 localStorage/sessionStorage、恢复真实定时器，配置自动清理 mock 调用记录和恢复 spy。不要无依据地添加 matchMedia、ResizeObserver 等全局假实现以掩盖浏览器问题，确有需要时按被测组件用途提供最小实现。当前 setup 为 Radix Switch / Popover Arrow 提供 jsdom 缺少的 ResizeObserver 空实现，仅支持组件挂载，不模拟布局或定位。
 
@@ -72,6 +75,6 @@ it('用户点击搜索后提交', async () => {
 ## 本次验证
 
 - `test:unit`：2 个文件、4 项用例通过；`test:components`：2 个文件、5 项用例通过。
-- 汇总命令 `npm test` 覆盖新增 Vitest 与原有 17 项设计/导航、3 项 Mock 测试。
+- 汇总命令 `npm test` 依次覆盖 Redux 规范、Vitest、设计与导航、Mock HTTP 和契约测试。
 - 已回归 Playwright 桌面/手机 12 项和独立生产验证 2 项；本机 macOS 12 继续显式使用 `E2E_BROWSER_CHANNEL=chrome`。
 - 未建立或更改视觉基准，截图比较仍按既有人工审核流程进行；没有新增覆盖率报告、测试平台或 CI。

@@ -30,6 +30,7 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 
 - 业务页面使用 `.js`，按需放在 `src/containers/<ModuleName>/index.js`。选择现有 StandardAdminLayout / WorkspaceLayout / MonitoringLayout 或 PageLayout，不重复创建顶部栏、侧栏和偏移计算。
 - 涉及真实或 Mock 异步业务时，按需读取 [Redux 与异步接口开发](../../../docs/redux-development.md)：先确认领域与契约，再按同一套 api / actions / reducer / selectors 分工实现；明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。临时请求和本地 UI 不机械建 Redux。
+- Redux 命名按[跨层映射表](../../../docs/redux-development.md#文件分工与命名映射)，四文件模板见 [docs/templates/redux](../../../docs/templates/redux/)，交付前运行 `npm run test:redux`。
 - 页面需要后端支持的数据或业务行为时，同步起草契约：在 `contracts/openapi.yaml` 增加或修改对应操作并标为草案，在 `contracts/modules/` 下补该域业务规格；两边格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
 - 已有接口优先复用已有契约，不为新页面另起路径或字段名。
 - 接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。
