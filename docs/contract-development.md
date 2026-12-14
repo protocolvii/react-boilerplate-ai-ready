@@ -10,6 +10,7 @@
 contracts/
   CONTRACT.yaml  角色声明，前端项目写 mode: origin
   README.md      整份契约的状态、维护责任与通用错误
+  error-codes.yaml  项目级错误码登记表
   openapi.yaml   接口清单、请求与响应结构
   modules/       每个业务域一份业务规格，如 article.md
   examples/      请求与响应样例
@@ -83,6 +84,79 @@ components:
         status: { type: integer, enum: [0, 1], description: 0 草稿，1 已发布 }
         publish_time: { type: [string, 'null'], format: date-time }
 ```
+
+## 错误码与错误响应
+
+按[接口设计规范](api-conventions.md#错误)先查系统级 `handbook/ERROR-CODES.yaml`，再查项目级 `contracts/error-codes.yaml`。系统级定义不复制到项目。以下示例假设项目首次登记文章删除冲突。
+
+```yaml
+errors:
+  - errcode: 100001
+    key: ARTICLE_DELETE_BLOCKED
+    meaning: 已发布的文章禁止删除
+    http: 409
+    category: BUSINESS
+    tags: [article]
+    status: active
+```
+
+登记表定义含义。OpenAPI 按 operation 和 HTTP 状态限定允许的码。下面是 `DELETE /article/{id}` 的错误响应片段。路径参数类型或范围错误共用 400，在该状态内用 `enum`。404 和 409 各只有一个码，用 `const`。不得跨状态合并枚举或引用未限定 `errcode` 的错误结构。
+
+```yaml
+paths:
+  /article/{id}:
+    delete:
+      operationId: deleteArticle
+      responses:
+        '400':
+          description: 文章编号类型错误或越界
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeleteArticleInvalidId' }
+        '404':
+          description: 文章不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeleteArticleNotFound' }
+        '409':
+          description: 已发布的文章禁止删除
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeleteArticleBlocked' }
+components:
+  schemas:
+    DeleteArticleInvalidId:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, enum: [400002, 400003] }
+        errmsg: { type: string }
+    DeleteArticleNotFound:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, const: 400007 }
+        errmsg: { type: string }
+    DeleteArticleBlocked:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, const: 100001 }
+        errmsg: { type: string }
+```
+
+### 新增与废弃
+
+1. 描述触发条件、预期 HTTP 状态和调用方处理方式。依次查系统级和项目级登记表，同义复用。
+2. 确需新增项目级码时，推荐从 `100001` 顺序取号，跳过系统保留位置和已用号码。确定业务 `key`，写入项目登记表。
+3. 更新 OpenAPI 对应操作，再更新 `contracts/modules/<domain>.md` 的触发条件、模拟响应和用例。
+4. 后端实现后进行契约检查，随契约合并请求评审，无需架构师逐号批准。系统级新增须另提方案，由公共规范维护者批准，禁止自动扩充。
+5. 已发布不得改义。废弃时将 `status` 改为 `deprecated`，保留原记录，永不重新分配。
+
+每次登记表变更后重新生成 `docs/error-codes.md`，表头注明「由 contracts/error-codes.yaml 生成」，禁止手改。
 
 ## 业务规格模板
 
