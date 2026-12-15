@@ -321,8 +321,8 @@ components:
     PageSize: { type: integer, minimum: 1, maximum: 100, default: 10 }
     EquipmentId: { type: integer, minimum: 1 }
     EquipmentKeyword: { type: string, description: 设备编号或名称 }
-    EquipmentCode: { type: string, minLength: 1, maxLength: 64, description: 写入时去除首尾空白且结果不得为空, pattern: '\S' }
-    EquipmentName: { type: string, minLength: 1, maxLength: 100, description: 写入时去除首尾空白且结果不得为空, pattern: '\S' }
+    EquipmentCode: { type: string, minLength: 1, maxLength: 64, description: 写入时先去除首尾空白，再校验非空及 Unicode 码点长度, pattern: '\S' }
+    EquipmentName: { type: string, minLength: 1, maxLength: 100, description: 写入时先去除首尾空白，再校验非空及 Unicode 码点长度, pattern: '\S' }
     EquipmentStatus: { type: integer, enum: [0, 1], description: 0 停用，1 启用 }
     EquipmentIdentity:
       type: object
@@ -375,13 +375,13 @@ components:
         - $ref: '#/components/schemas/EquipmentErrorBase'
         - type: object
           properties:
-            errcode: { type: integer, const: 400003 }
+            errcode: { type: integer, enum: [400002, 400003] }
     CreateEquipmentInvalidInput:
       allOf:
         - $ref: '#/components/schemas/EquipmentErrorBase'
         - type: object
           properties:
-            errcode: { type: integer, enum: [400001, 400002, 400004] }
+            errcode: { type: integer, enum: [400001, 400002, 400004, 400005, 400006] }
     CreateEquipmentDuplicate:
       allOf:
         - $ref: '#/components/schemas/EquipmentErrorBase'
@@ -393,7 +393,7 @@ components:
         - $ref: '#/components/schemas/EquipmentErrorBase'
         - type: object
           properties:
-            errcode: { type: integer, enum: [400001, 400002, 400003, 400004] }
+            errcode: { type: integer, enum: [400001, 400002, 400004, 400005, 400006] }
     UpdateEquipmentNotFound:
       allOf:
         - $ref: '#/components/schemas/EquipmentErrorBase'

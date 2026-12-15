@@ -2,7 +2,6 @@ import React, { useId } from 'react';
 import { useDispatch } from 'react-redux';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Field, FieldLabel, FieldError } from '@/components/ui/field';
@@ -11,12 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { getErrorMessage } from '@/utils/error';
 import { createEquipment, updateEquipment } from './actions';
-
-const schema = z.object({
-  code: z.string().trim().min(1, '请输入设备编号'),
-  name: z.string().trim().min(1, '请输入设备名称'),
-  status: z.union([z.literal(0), z.literal(1)])
-});
+import { schema } from './schema';
 
 export default function EquipmentEditor({ item, onClose, onSaved, onSaveFailure }) {
   const prefix = useId();

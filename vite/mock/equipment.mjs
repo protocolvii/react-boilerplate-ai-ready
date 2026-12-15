@@ -22,7 +22,8 @@ function list(req, items) {
   const page = query.get('page') ?? '1';
   const size = query.get('per_page') ?? '10';
   const status = query.get('status');
-  if (!positive(page) || !positive(size) || Number(size) > 100 || ![null, '0', '1'].includes(status)) return fail(400, '分页或状态参数无效', 400003);
+  if (!positive(page) || !positive(size) || Number(size) > 100) return fail(400, '分页参数无效', 400003);
+  if (![null, '0', '1'].includes(status)) return fail(400, '设备状态无效', 400002);
   const keyword = (query.get('keyword') ?? '').trim().toLowerCase();
   const matches = items.filter(item => !item.deleted && (status === null || item.status === Number(status)) && [item.code, item.name].some(value => value.toLowerCase().includes(keyword)));
   const start = (Number(page) - 1) * Number(size);
@@ -38,18 +39,22 @@ async function handle({ req, params, state }) {
   if (req.method !== 'DELETE') {
     let body;
     try {
+      req.setEncoding('utf8');
       body = await readJson(req);
-    } catch {
-      return fail(400, '请求体必须为有效 JSON 对象', 400004);
+    } catch (error) {
+      if (error instanceof SyntaxError) return fail(400, 'JSON 语法错误', 400006);
+      if (error.message === '请求体必须为 JSON 对象') return fail(400, error.message, 400002);
+      if (error.message === '请求体过大') return fail(400, error.message, 400004);
+      throw error;
     }
     if (Object.keys(body).some(key => !['code', 'name', 'status'].includes(key))) return fail(400, '包含不可写字段', 400004);
     const { code, name, status } = body;
     if ([code, name, status].includes(undefined)) return fail(400, '请填写完整设备信息', 400001);
     if (typeof code !== 'string' || typeof name !== 'string' || !Number.isInteger(status)) return fail(400, '字段类型错误', 400002);
-    if (!code.trim() || !name.trim()) return fail(400, '编号和名称不能为空', 400001);
-    if ([...code].length > 64 || [...name].length > 100) return fail(400, '设备编号或名称过长', 400004);
-    if (![0, 1].includes(status)) return fail(400, '设备状态无效', req.method === 'POST' ? 400002 : 400003);
     values = { code: code.trim(), name: name.trim(), status };
+    if (!values.code || !values.name) return fail(400, '编号和名称不能为空', 400001);
+    if ([...values.code].length > 64 || [...values.name].length > 100) return fail(400, '设备编号或名称过长', 400005);
+    if (![0, 1].includes(status)) return fail(400, '设备状态无效', 400002);
   }
   let current;
   if (req.method !== 'POST') {

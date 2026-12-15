@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { schema } from '@/containers/Equipment/schema';
 import reducer from '@/containers/Equipment/reducer';
 import { GET_EQUIPMENT_LIST, clearEquipmentList } from '@/containers/Equipment/actions';
 
@@ -14,5 +15,17 @@ it('ignores late results after another search or cleanup', () => {
     expect(reducer(latest, action(1, stage))).toBe(latest);
     const cleared = reducer(loading, clearEquipmentList());
     expect(reducer(cleared, action(2, stage))).toBe(cleared);
+  }
+});
+
+it('validates trimmed equipment fields by Unicode code point', () => {
+  const values = { code: '😀'.repeat(64), name: '名'.repeat(99) + '😀', status: 1 };
+  expect(schema.parse({ ...values, code: ' ' + values.code + ' ', name: ' ' + values.name + ' ' })).toEqual(values);
+  for (const key of ['code', 'name']) {
+    for (const value of ['   ', values[key] + 'a']) {
+      const result = schema.safeParse({ ...values, [key]: value });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].path).toEqual([key]);
+    }
   }
 });

@@ -7,7 +7,7 @@
 <!-- prettier-ignore -->
 | errcode | key | 含义 | HTTP | category | 触发条件 | status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 100001 | EQUIPMENT_NOT_FOUND | 设备不存在 | 404 | RESOURCE | 编辑、删除或查询不存在的设备 | active |
+| 100001 | EQUIPMENT_NOT_FOUND | 设备不存在 | 404 | RESOURCE | 编辑或删除不存在或已软删的设备 | active |
 | 100002 | EQUIPMENT_NUMBER_DUPLICATE | 设备编号已存在 | 409 | BUSINESS | 新增或编辑时编号与其他设备重复（忽略大小写、保留前导零） | active |
 | 100003 | EQUIPMENT_INSPECTION_IN_PROGRESS | 设备检测中，禁止修改或删除 | 409 | BUSINESS | 对正在检测的设备执行编辑、状态切换或删除 | active |
 

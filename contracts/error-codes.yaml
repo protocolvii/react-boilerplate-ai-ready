@@ -7,7 +7,7 @@ errors:
     meaning: 设备不存在
     http: 404
     category: RESOURCE
-    trigger: 编辑、删除或查询不存在的设备
+    trigger: 编辑或删除不存在或已软删的设备
     status: active
   - errcode: 100002
     key: EQUIPMENT_NUMBER_DUPLICATE
