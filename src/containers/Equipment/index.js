@@ -10,6 +10,7 @@ import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { clearEquipmentList, deleteEquipment, getEquipmentList } from './actions';
 import { selectEquipmentList } from './selectors';
+import { getWriteErrorMessage } from './writeError';
 import EquipmentEditor from './edit';
 
 function readQuery(params) {
@@ -162,10 +163,7 @@ export default function Equipment() {
           title="删除设备"
           description={`确定删除「${removing.name}」（${removing.code}）吗？`}
           confirmLabel="删除"
-          getErrorMessage={rejected => {
-            const err = rejected?.failure?.err;
-            if (err?.errcode === 100003) return err.errmsg || '设备检测中，禁止删除';
-          }}
+          getErrorMessage={rejected => getWriteErrorMessage(rejected?.failure?.err)}
           onOpenChange={open => {
             if (!open) setRemoving(null);
           }}

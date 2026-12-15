@@ -8,7 +8,7 @@ import { Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { getErrorMessage } from '@/utils/error';
+import { getWriteErrorMessage, isWriteResultUnknown } from './writeError';
 import { createEquipment, updateEquipment } from './actions';
 import { schema } from './schema';
 
@@ -29,10 +29,10 @@ export default function EquipmentEditor({ item, onClose, onSaved, onSaveFailure 
     try {
       await dispatch(item.id ? updateEquipment(item.id, values) : createEquipment(values));
     } catch (rejected) {
-      if (item.id) onSaveFailure();
-      const err = rejected.failure?.err;
-      if (err?.errcode === 100002) setError('code', { type: 'server', message: getErrorMessage(err) }, { shouldFocus: true });
-      else toast.error(getErrorMessage(err));
+      const err = rejected?.failure?.err;
+      if (item.id || isWriteResultUnknown(err)) onSaveFailure();
+      if (err?.errcode === 100002) setError('code', { type: 'server', message: getWriteErrorMessage(err) }, { shouldFocus: true });
+      else toast.error(getWriteErrorMessage(err));
       return;
     }
     toast.success(item.id ? '设备已更新' : '设备已新增');

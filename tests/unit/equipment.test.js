@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { load } from 'js-yaml';
 import { expect, it, vi } from 'vitest';
 import { schema } from '@/containers/Equipment/schema';
 import reducer from '@/containers/Equipment/reducer';
@@ -19,7 +21,8 @@ it('ignores late results after another search or cleanup', () => {
 });
 
 it('validates trimmed equipment fields by Unicode code point', () => {
-  const values = { code: '😀'.repeat(64), name: '名'.repeat(99) + '😀', status: 1 };
+  const { EquipmentCode, EquipmentName } = load(readFileSync('contracts/openapi.yaml', 'utf8')).components.schemas;
+  const values = { code: '😀'.repeat(EquipmentCode.maxLength), name: '名'.repeat(EquipmentName.maxLength - 1) + '😀', status: 1 };
   expect(schema.parse({ ...values, code: ' ' + values.code + ' ', name: ' ' + values.name + ' ' })).toEqual(values);
   for (const key of ['code', 'name']) {
     for (const value of ['   ', values[key] + 'a']) {
