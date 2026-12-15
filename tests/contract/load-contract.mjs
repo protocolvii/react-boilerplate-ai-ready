@@ -17,3 +17,23 @@ for (const [path, item] of Object.entries(contract.paths)) {
     operations.set(operationId, { method, path, operation });
   }
 }
+
+export function resolveRef(ref) {
+  let target = contract;
+  for (const part of decodeURIComponent(ref.slice(2)).split('/')) {
+    const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
+    assert(target != null && Object.hasOwn(target, key), `引用不存在：${ref}`);
+    target = target[key];
+  }
+  return target;
+}
+
+export function resolveResponse(response) {
+  const seen = new Set();
+  while (response?.$ref?.startsWith('#/')) {
+    assert(!seen.has(response), `循环响应引用：${response.$ref}`);
+    seen.add(response);
+    response = resolveRef(response.$ref);
+  }
+  return response;
+}
