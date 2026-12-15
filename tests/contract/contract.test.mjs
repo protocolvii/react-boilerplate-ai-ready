@@ -1,23 +1,18 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
+import { load } from 'js-yaml';
 import { createMockMiddleware } from '../../vite/mock-api.mjs';
 import { routes } from '../../vite/mock/routes.mjs';
 import { assertApiResponse } from './assert-api-response.mjs';
-import { contract, operations } from './load-contract.mjs';
+import { contract, operations, resolveRef, resolveResponse } from './load-contract.mjs';
 
 function checkRefs(node) {
   if (!node || typeof node !== 'object') return;
-  if (node.$ref?.startsWith('#/')) {
-    let target = contract;
-    for (const part of decodeURIComponent(node.$ref.slice(2)).split('/')) {
-      const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
-      assert(target != null && Object.hasOwn(target, key), `引用不存在：${node.$ref}`);
-      target = target[key];
-    }
-  }
+  if (node.$ref?.startsWith('#/')) resolveRef(node.$ref);
   Object.values(node).forEach(checkRefs);
 }
 
@@ -87,6 +82,90 @@ test('通过实际请求校验鉴权和用户接口的成功与错误响应', as
   await request('changePassword', 200, { token, body });
   await request('deleteAuthorization', 200, { id: session.id });
   await request('getCurrentUser', 401, { token });
+});
+
+function readCodes(file) {
+  return load(readFileSync(new URL(`../../contracts/${file}`, import.meta.url), 'utf8')).errors.map(entry => entry.errcode);
+}
+
+function declaredCodes(schema) {
+  const codes = new Set();
+  const visited = [new Set(), new Set()];
+  function visit(node, isCode = false) {
+    const seen = visited[Number(isCode)];
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (node.$ref?.startsWith('#/')) visit(resolveRef(node.$ref), isCode);
+    if (isCode) {
+      if (Object.hasOwn(node, 'const')) codes.add(node.const);
+      for (const code of node.enum ?? []) codes.add(code);
+    } else {
+      visit(node.properties?.errcode, true);
+    }
+    for (const key of ['allOf', 'anyOf', 'oneOf']) {
+      for (const branch of node[key] ?? []) visit(branch, isCode);
+    }
+    for (const key of ['if', 'then', 'else']) visit(node[key], isCode);
+  }
+  visit(schema);
+  return codes;
+}
+
+function registrationErrors(entries, registered) {
+  const errors = [];
+  for (const [id, { operation }] of entries) {
+    if (operation['x-legacy'] === true) continue;
+    for (const [status, response] of Object.entries(operation.responses)) {
+      if (!/^(?:[45](?:\d\d|XX)|default)$/.test(status)) continue;
+      for (const media of Object.values(resolveResponse(response).content ?? {})) {
+        for (const code of declaredCodes(media.schema)) {
+          if (!registered.has(code)) errors.push(`contracts/openapi.yaml ${id} ${status} body.errcode 实际 ${JSON.stringify(code)} 未登记，期望系统快照或项目登记表中的码`);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+test('项目级码不得重复或占用系统保留位置，非历史操作的错误码必须已登记', () => {
+  const registered = new Set(readCodes('system-error-codes.yaml'));
+  const errors = [];
+  for (const code of readCodes('error-codes.yaml')) {
+    if (!Number.isInteger(code) || registered.has(code) || (code >= 400000 && code <= 400999) || code === 100403 || code === 100404) {
+      errors.push(`contracts/error-codes.yaml errcode 实际 ${JSON.stringify(code)}，期望未占用且非系统保留的整数`);
+    }
+    registered.add(code);
+  }
+  errors.push(...registrationErrors(operations, registered));
+  if (errors.length) assert.fail(errors.join('\n'));
+});
+
+function errorResponse(errcode) {
+  const schema = { type: 'object', required: ['errcode'], properties: { errcode } };
+  return { content: { 'application/json': { schema } } };
+}
+
+test('按操作、状态汇总未登记的 const 和 enum，仅豁免显式历史操作', () => {
+  const responses = { 200: errorResponse({ const: 0 }), 400: errorResponse({ enum: [400001, 100999] }), 409: errorResponse({ const: 100998 }) };
+  const entries = [
+    ['example', { operation: { responses } }],
+    ['legacy', { operation: { responses, 'x-legacy': true } }]
+  ];
+  const errors = registrationErrors(entries, new Set([400001]));
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /example 400 .*100999/);
+  assert.match(errors[1], /example 409 .*100998/);
+});
+
+test('响应必须符合当前状态的允许集合，历史操作也不例外', t => {
+  const id = 'exampleConflict';
+  const responses = { 400: errorResponse({ const: 100002 }), 409: errorResponse({ enum: [400009] }) };
+  assert(!operations.has(id));
+  operations.set(id, { operation: { responses } });
+  t.after(() => operations.delete(id));
+  assertApiResponse(id, 409, { errcode: 400009 });
+  assert.throws(() => assertApiResponse(id, 409, { errcode: 100002 }), /exampleConflict 409\nbody.errcode 实际 100002 不被允许，期望 \[400009\]/);
+  assert.throws(() => assertApiResponse('createAuthorization', 400, { errcode: 100002, errmsg: '失败' }), /createAuthorization 400\nbody.errcode 实际 100002 不被允许，期望 \[400\]/);
 });
 
 test('equipment writes, filtering, pagination and conflicts match the contract', async t => {

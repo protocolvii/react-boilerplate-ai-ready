@@ -10,6 +10,7 @@
 contracts/
   CONTRACT.yaml  角色声明，前端项目写 mode: origin
   README.md      整份契约的状态、维护责任与通用错误
+  system-error-codes.yaml  系统级只读快照
   error-codes.yaml  项目级错误码登记表
   openapi.yaml   接口清单、请求与响应结构
   modules/       每个业务域一份业务规格，如 article.md
@@ -87,7 +88,7 @@ components:
 
 ## 错误码与错误响应
 
-根据错误来源选择登记表，详见[接口设计规范](api-conventions.md#错误)。系统级查 `handbook/ERROR-CODES.yaml`，业务失败一律查项目级 `contracts/error-codes.yaml`。系统级定义不复制到项目。
+根据错误来源选择登记表，详见[接口设计规范](api-conventions.md#错误)。系统级查由团队规范同步的只读快照 `contracts/system-error-codes.yaml`，业务失败一律查项目级 `contracts/error-codes.yaml`。项目级条目可用 `trigger` 简述触发条件，详细规则写入模块文档。
 
 删除文章接口的 HTTP 404 使用项目级码 `ARTICLE_NOT_FOUND`，因为「文章不存在」属于业务失败。`400007` 仅用于框架层请求的目标资源本身不存在。
 
@@ -165,7 +166,9 @@ components:
 4. 后端实现后进行契约检查，随契约合并请求评审，无需架构师逐号批准。系统级新增须另提方案，由公共规范维护者批准，禁止自动扩充。
 5. 已发布不得改义。废弃时将 `status` 改为 `deprecated`，保留原记录，永不重新分配。
 
-每次登记表变更后重新生成 `docs/error-codes.md`，表头注明「由 contracts/error-codes.yaml 生成」，禁止手改。
+登记表或快照变更后运行 `npm run error-codes:build` 生成 `docs/error-codes.md`，禁止手改。`npm run error-codes:check` 使用 `--check` 比较生成结果与磁盘文件，已接入 `npm test`。
+
+`npm run test:contract` 检查错误响应中 `const` 和 `enum` 的码是否已登记。仅 `x-legacy: true` 的操作豁免登记检查。所有操作的实际响应仍须符合对应 HTTP 状态的 schema。
 
 ## 业务规格模板
 

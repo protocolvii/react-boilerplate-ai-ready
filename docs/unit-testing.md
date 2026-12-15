@@ -20,7 +20,9 @@
 组件测试使用 `.test.jsx` 表达测试中的 JSX；项目业务组件继续使用 `.js`，官方 shadcn/ui 文件保持 `.jsx`，不批量改名。纯逻辑测试使用 `.test.js`，全部是 JavaScript。
 
 ```bash
-npm test                   # Redux 规范 → Vitest → 设计/导航 → Mock HTTP → 契约
+npm run error-codes:build  # 生成错误码文档
+npm run error-codes:check  # 只读检查生成物，已接入 npm test
+npm test                   # 错误码文档 → Redux 规范 → Vitest → 设计/导航 → Mock HTTP → 契约
 npm run test:redux         # 自动扫描领域，直接解析两套模板并运行正反例，警告不阻断
 npm run test:vitest        # 一次执行全部 Vitest 测试（CI 可用）
 npm run test:unit          # 仅纯逻辑测试
@@ -75,6 +77,6 @@ it('用户点击搜索后提交', async () => {
 ## 本次验证
 
 - `test:unit`：2 个文件、4 项用例通过；`test:components`：2 个文件、5 项用例通过。
-- 汇总命令 `npm test` 依次覆盖 Redux 规范、Vitest、设计与导航、Mock HTTP 和契约测试。
+- 汇总命令 `npm test` 依次覆盖错误码文档一致性、Redux 规范、Vitest、设计与导航、Mock HTTP 和契约测试。
 - 已回归 Playwright 桌面/手机 12 项和独立生产验证 2 项；本机 macOS 12 继续显式使用 `E2E_BROWSER_CHANNEL=chrome`。
 - 未建立或更改视觉基准，截图比较仍按既有人工审核流程进行；没有新增覆盖率报告、测试平台或 CI。
