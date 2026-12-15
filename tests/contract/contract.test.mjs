@@ -9,6 +9,8 @@ import { createMockMiddleware } from '../../vite/mock-api.mjs';
 import { routes } from '../../vite/mock/routes.mjs';
 import { assertApiResponse } from './assert-api-response.mjs';
 import { contract, operations, resolveRef, resolveResponse } from './load-contract.mjs';
+import { checkRegistry, registrationErrors } from './error-codes.mjs';
+import './error-codes.test.mjs';
 
 function checkRefs(node) {
   if (!node || typeof node !== 'object') return;
@@ -85,58 +87,12 @@ test('通过实际请求校验鉴权和用户接口的成功与错误响应', as
 });
 
 function readCodes(file) {
-  return load(readFileSync(new URL(`../../contracts/${file}`, import.meta.url), 'utf8')).errors.map(entry => entry.errcode);
+  return load(readFileSync(new URL(`../../contracts/${file}`, import.meta.url), 'utf8')).errors;
 }
 
-function declaredCodes(schema) {
-  const codes = new Set();
-  const visited = [new Set(), new Set()];
-  function visit(node, isCode = false) {
-    const seen = visited[Number(isCode)];
-    if (!node || typeof node !== 'object' || seen.has(node)) return;
-    seen.add(node);
-    if (node.$ref?.startsWith('#/')) visit(resolveRef(node.$ref), isCode);
-    if (isCode) {
-      if (Object.hasOwn(node, 'const')) codes.add(node.const);
-      for (const code of node.enum ?? []) codes.add(code);
-    } else {
-      visit(node.properties?.errcode, true);
-    }
-    for (const key of ['allOf', 'anyOf', 'oneOf']) {
-      for (const branch of node[key] ?? []) visit(branch, isCode);
-    }
-    for (const key of ['if', 'then', 'else']) visit(node[key], isCode);
-  }
-  visit(schema);
-  return codes;
-}
-
-function registrationErrors(entries, registered) {
-  const errors = [];
-  for (const [id, { operation }] of entries) {
-    if (operation['x-legacy'] === true) continue;
-    for (const [status, response] of Object.entries(operation.responses)) {
-      if (!/^(?:[45](?:\d\d|XX)|default)$/.test(status)) continue;
-      for (const media of Object.values(resolveResponse(response).content ?? {})) {
-        for (const code of declaredCodes(media.schema)) {
-          if (!registered.has(code)) errors.push(`contracts/openapi.yaml ${id} ${status} body.errcode 实际 ${JSON.stringify(code)} 未登记，期望系统快照或项目登记表中的码`);
-        }
-      }
-    }
-  }
-  return errors;
-}
-
-test('项目级码不得重复或占用系统保留位置，非历史操作的错误码必须已登记', () => {
-  const registered = new Set(readCodes('system-error-codes.yaml'));
-  const errors = [];
-  for (const code of readCodes('error-codes.yaml')) {
-    if (!Number.isInteger(code) || registered.has(code) || (code >= 400000 && code <= 400999) || code === 100403 || code === 100404) {
-      errors.push(`contracts/error-codes.yaml errcode 实际 ${JSON.stringify(code)}，期望未占用且非系统保留的整数`);
-    }
-    registered.add(code);
-  }
-  errors.push(...registrationErrors(operations, registered));
+test('项目登记表合法，错误响应符合登记的 HTTP 状态', () => {
+  const { registered, errors } = checkRegistry(readCodes('system-error-codes.yaml'), readCodes('error-codes.yaml'));
+  errors.push(...registrationErrors(operations, registered, { resolveRef, resolveResponse }));
   if (errors.length) assert.fail(errors.join('\n'));
 });
 
@@ -151,7 +107,7 @@ test('按操作、状态汇总未登记的 const 和 enum，仅豁免显式历�
     ['example', { operation: { responses } }],
     ['legacy', { operation: { responses, 'x-legacy': true } }]
   ];
-  const errors = registrationErrors(entries, new Set([400001]));
+  const errors = registrationErrors(entries, new Map([[400001, 400]]), { resolveRef, resolveResponse });
   assert.equal(errors.length, 2);
   assert.match(errors[0], /example 400 .*100999/);
   assert.match(errors[1], /example 409 .*100998/);
