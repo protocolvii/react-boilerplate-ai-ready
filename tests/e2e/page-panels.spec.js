@@ -2,12 +2,12 @@ import { test, expect } from './fixtures.js';
 import { login, noPageOverflow, stablePage } from './helpers.js';
 
 for (const [route, name] of [
-  ['/', '使用向导'],
+  ['/getting-started', '使用向导'],
   ['/change-password', '修改密码']
 ]) {
   test(`${name} 内容面板填满剩余高度，保留底部间距并容纳长内容`, async ({ page, isMobile }, testInfo) => {
     await login(page);
-    if (route !== '/') await page.goto(route);
+    await page.goto(route);
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     const content = page.locator('main.ds-main-page .ds-page-content');
     const panel = content.locator('.ds-panel').first();

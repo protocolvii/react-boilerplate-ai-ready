@@ -4,8 +4,8 @@ import { login } from './helpers.js';
 test('Mock 登录后首页正常渲染，刷新保持首页', async ({ page }) => {
   await login(page);
   await page.reload();
-  await expect(page.getByRole('heading', { name: '使用向导', exact: true })).toBeVisible();
-  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: '设备管理', exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/equipment');
 });
 
 test('访客不能访问受保护页面，登录后返回原路径', async ({ page }) => {

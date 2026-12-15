@@ -78,6 +78,7 @@ for (const preset of ['Modern SaaS', 'Industrial Pro', 'Creative AI']) {
 }
 
 test('favicon 可加载，窄屏登录后品牌不挤出导航和账号入口', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
   await login(page);
   const favicon = await page.locator('link[rel="icon"]').getAttribute('href');
   expect(favicon).toBeTruthy();
@@ -88,12 +89,15 @@ test('favicon 可加载，窄屏登录后品牌不挤出导航和账号入口', 
     return { ok: response.ok, root: svg.documentElement.localName, error: !!svg.querySelector('parsererror') };
   });
   expect(asset).toEqual({ ok: true, root: 'svg', error: false });
-  await page.setViewportSize({ width: 320, height: 700 });
   await noPageOverflow(page);
   const header = page.locator('header');
   await expect(header.locator('[data-slot="app-logo"]')).toBeVisible();
   await header.getByRole('button', { name: '打开导航', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '工作区导航', exact: true })).toBeVisible();
+  const navigation = page.getByRole('dialog', { name: '工作区导航', exact: true });
+  await expect(navigation).toBeVisible();
+  const equipment = navigation.getByRole('link', { name: '设备管理', exact: true });
+  await expect(equipment).toBeVisible();
+  await expect(equipment).toHaveAttribute('href', '/equipment');
   await page.keyboard.press('Escape');
   await header.getByRole('button', { name: 'admin', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: '修改密码', exact: true })).toBeVisible();
