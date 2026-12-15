@@ -235,9 +235,15 @@ test('equipment writes, filtering, pagination and conflicts match the contract',
   assert.equal((await list('?keyword=a001&status=0')).data.record_count, 0);
   assert.equal((await call('deleteEquipment', { id })).status, 204);
   assert.equal((await list('?keyword=a001')).data.record_count, 0);
+  assert.equal((await list()).data.record_count, initial.record_count);
+  const duplicate = await create();
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.data.errcode, 100002);
   const missing = await call('deleteEquipment', { id });
   assert.equal(missing.status, 404);
   assert.equal(missing.data.errcode, 100001);
-  assert.equal((await update({})).data.errcode, 100001);
+  const deletedUpdate = await update({});
+  assert.equal(deletedUpdate.status, 404);
+  assert.equal(deletedUpdate.data.errcode, 100001);
   assert.equal((await update({ status: 2 })).data.errcode, 400003);
 });

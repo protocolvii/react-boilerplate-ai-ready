@@ -24,7 +24,7 @@ function list(req, items) {
   const status = query.get('status');
   if (!positive(page) || !positive(size) || Number(size) > 100 || ![null, '0', '1'].includes(status)) return fail(400, '分页或状态参数无效', 400003);
   const keyword = (query.get('keyword') ?? '').trim().toLowerCase();
-  const matches = items.filter(item => (status === null || item.status === Number(status)) && [item.code, item.name].some(value => value.toLowerCase().includes(keyword)));
+  const matches = items.filter(item => !item.deleted && (status === null || item.status === Number(status)) && [item.code, item.name].some(value => value.toLowerCase().includes(keyword)));
   const start = (Number(page) - 1) * Number(size);
   return { status: 200, body: { page: Number(page), per_page: Number(size), record_count: matches.length, page_count: Math.ceil(matches.length / Number(size)), items: matches.slice(start, start + Number(size)) } };
 }
@@ -54,11 +54,11 @@ async function handle({ req, params, state }) {
   let current;
   if (req.method !== 'POST') {
     if (!positive(params.id)) return fail(400, '设备 ID 无效', 400004);
-    current = items.find(item => item.id === Number(params.id));
+    current = items.find(item => !item.deleted && item.id === Number(params.id));
     if (!current) return fail(404, '设备不存在', 100001);
     if (current.is_testing) return fail(409, '检测中，暂时无法修改或删除', 100003);
     if (req.method === 'DELETE') {
-      items.splice(items.indexOf(current), 1);
+      current.deleted = true;
       return { status: 204 };
     }
   }

@@ -217,7 +217,7 @@ paths:
         - accessToken: []
       responses:
         '204':
-          description: 设备已删除
+          description: 设备已软删除，列表不可见，编号仍被占用，不可复用
         '400':
           description: 参数错误
           content:
