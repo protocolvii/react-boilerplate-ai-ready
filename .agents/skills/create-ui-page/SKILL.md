@@ -31,7 +31,7 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 - 业务页面使用 `.js`，按需放在 `src/containers/<ModuleName>/index.js`。选择现有 StandardAdminLayout / WorkspaceLayout / MonitoringLayout 或 PageLayout，不重复创建顶部栏、侧栏和偏移计算。
 - 涉及真实或 Mock 异步业务时，按需读取 [Redux 与异步接口开发](../../../docs/redux-development.md)：先确认领域与契约，再按同一套 api / actions / reducer / selectors 分工实现；明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。临时请求和本地 UI 不机械建 Redux。
 - Redux 命名按[跨层映射表](../../../docs/redux-development.md#文件分工与命名映射)，四文件模板见 [docs/templates/redux](../../../docs/templates/redux/)，交付前运行 `npm run test:redux`。
-- 页面需要后端支持的数据或业务行为时，同步起草契约：在 `contracts/openapi.yaml` 增加或修改对应操作并标为草案，在 `contracts/modules/` 下补该域业务规格；两边格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
+- 页面需要新增或修改接口时，先查看 `contracts/README.md` 中整份契约的状态。处于 `draft` 时，可随页面开发同步起草和调整 `contracts/openapi.yaml` 中的操作及 `contracts/modules/` 下的业务规格。处于 `frozen` 时，先按[局部重入规则](../../../docs/contract-development.md#状态与编辑规则)列出影响范围并取得确认，只开放相关内容，其余保持冻结。页面开发不得自行解除冻结，也不得给单个操作标记状态。格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
 - 已有接口优先复用已有契约，不为新页面另起路径或字段名。
 - 接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。
 - 纯视觉调整、Gallery 预览、只存在于组件内部的本地状态不触发契约变更。
@@ -52,5 +52,6 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 - 按 [浏览器验证](../../../docs/browser-verification.md) 使用 Playwright 打开真实页面 URL，检查直达、刷新、登录返回、关键交互、适用的异常与空状态、桌面和移动端、控制台错误及非预期横向溢出。模板还要验证对应 Playground 预览切换。
 - 图片转页面需在可比较的视口和数据下截图检查，说明主要差异；不自动更新视觉基准。关键页面交互按需补充 E2E，抽出的逻辑或重要组件交互参考 [单元与组件测试](../../../docs/unit-testing.md)，避免重复测试同一流程。
 - 修改全局 Tokens 时额外运行 `npm run test:design`，并按 [Playground 规范](../../../docs/design-playground.md) 检查受影响的主题、浅深色、密度、响应式与输入状态；普通局部页面修改不强制执行完整主题矩阵。
+- 涉及接口或契约变更时，交付前运行 `npm run test:contract`。
 - 按 [任务收尾检查](../../../docs/development.md#任务收尾检查) 选择 Lint、格式、测试和必要的生产构建；不能把开发服务验证等同于生产隔离验证。测试失败先调查原因，不删断言或跳过测试掩盖问题。
 - 报告交付类型、修改文件、实际访问地址、组件选型、数据来源（静态 / Mock / 真实 API）、工程接入、Gallery 同步或不适用原因、实际执行的命令及结果、截图 / Trace 位置、未完成和未验证项。不能运行浏览器时明确说明；不自动提交 Git。
