@@ -9,7 +9,7 @@
 | 操作           | 方法与路径                                                          |
 | -------------- | ------------------------------------------------------------------- |
 | 列表、详情     | `GET /article`、`GET /article/{id}`                                 |
-| 新增           | `POST /article`，只返回 `{id, uuid}`                                |
+| 新增           | `POST /article`，成功返回 200，只返回 `{id, uuid}`                  |
 | 更新、删除     | `PUT /article/{id}`、`DELETE /article/{id}`                         |
 | 状态流转、排序 | 用 PUT 加动作子路径，如 `/article/{id}/publish`、`/article/{id}/up` |
 | 关联资源       | 对 `/article/{id}/attachment` 用 GET、POST 或 DELETE                |
