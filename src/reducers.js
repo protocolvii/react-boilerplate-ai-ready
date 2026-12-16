@@ -1,9 +1,11 @@
 import { combineReducers } from 'redux';
 
+import equipmentCategory from './containers/EquipmentCategory/reducer';
 import auth from './containers/Auth/reducer';
 import user from './containers/User/reducer';
 
 const appReducer = combineReducers({
+  equipmentCategory,
   auth,
   user
 });

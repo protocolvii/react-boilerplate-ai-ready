@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js';
 import { login, noPageOverflow, stablePage } from './helpers.js';
 
-test('使用向导引导可用，默认导航只保留使用向导，账号菜单仍可修改密码', async ({ page, context, isMobile }, testInfo) => {
+test('使用向导引导可用，默认导航显示设备分类管理，账号菜单仍可修改密码', async ({ page, context, isMobile }, testInfo) => {
   await login(page);
   await expect(page.getByRole('heading', { name: '开始使用', exact: true })).toBeVisible();
   await expect(page.getByRole('complementary', { name: '项目简介', exact: true })).toBeVisible();
@@ -10,7 +10,7 @@ test('使用向导引导可用，默认导航只保留使用向导，账号菜�
   if (isMobile) await page.getByRole('button', { name: '打开导航', exact: true }).click();
   const navigation = isMobile ? page.getByRole('dialog', { name: '工作区导航', exact: true }) : page.locator('.ds-desktop-sidebar');
   await expect(navigation.getByRole('link')).toHaveCount(1);
-  await expect(navigation.getByRole('link', { name: '使用向导', exact: true })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: '设备分类管理', exact: true })).toBeVisible();
   if (isMobile) await page.keyboard.press('Escape');
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

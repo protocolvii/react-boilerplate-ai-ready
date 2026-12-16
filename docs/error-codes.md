@@ -4,7 +4,14 @@
 
 ## 项目级
 
-当前没有项目级错误码。
+<!-- prettier-ignore -->
+| errcode | key | 含义 | HTTP | category | 触发条件 | status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100001 | EQUIPMENT_CATEGORY_NOT_FOUND | 设备分类不存在 | 404 | RESOURCE | — | active |
+| 100002 | EQUIPMENT_CATEGORY_PARENT_NOT_FOUND | 上级分类不存在 | 404 | RESOURCE | — | active |
+| 100003 | EQUIPMENT_CATEGORY_NAME_DUPLICATE | 同一上级下分类名称重复 | 409 | BUSINESS | — | active |
+| 100004 | EQUIPMENT_CATEGORY_CYCLE | 上级不能是自身或后代 | 409 | BUSINESS | — | active |
+| 100005 | EQUIPMENT_CATEGORY_HAS_CHILDREN | 存在子分类，不能删除 | 409 | BUSINESS | — | active |
 
 ## 系统级（本项目可能使用）
 

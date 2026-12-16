@@ -15,3 +15,4 @@ const GettingStarted = import.meta.env.DEV ? lazy(() => import('./GettingStarted
 const DesignPlayground = import.meta.env.DEV ? lazy(() => import('./DesignPlayground')) : null;
 
 export { DesignPlayground, App, Start, GettingStarted, NotFound, Login, PrivateRoute, ChangePassword };
+export { default as EquipmentCategory } from './EquipmentCategory';

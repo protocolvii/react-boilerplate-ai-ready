@@ -1,6 +1,6 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { App, DesignPlayground, PrivateRoute, Start, GettingStarted, NotFound, Login, ChangePassword } from './containers';
+import { App, EquipmentCategory, DesignPlayground, PrivateRoute, Start, GettingStarted, NotFound, Login, ChangePassword } from './containers';
 
 export const routes = [
   {
@@ -8,6 +8,7 @@ export const routes = [
     component: App,
     routes: [
       { path: '/', component: import.meta.env.DEV ? GettingStarted : Start, needAuth: true },
+      { path: '/equipment-category', component: EquipmentCategory, needAuth: true },
       { path: '/change-password', component: ChangePassword, needAuth: true },
       { path: '/login', component: Login },
       ...(import.meta.env.DEV

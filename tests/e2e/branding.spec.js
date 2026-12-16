@@ -89,6 +89,16 @@ test('favicon 可加载，窄屏登录后品牌不挤出导航和账号入口', 
   });
   expect(asset).toEqual({ ok: true, root: 'svg', error: false });
   await page.setViewportSize({ width: 320, height: 700 });
+  // reduced-motion 下仍有 0.01ms 的布局过渡，等待桌面侧栏切换到抽屉后再量宽。
+  await expect(page.locator('.ds-desktop-sidebar')).toBeHidden();
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(animation => animation instanceof CSSTransition)
+        .map(animation => animation.finished)
+    )
+  );
   await noPageOverflow(page);
   const header = page.locator('header');
   await expect(header.locator('[data-slot="app-logo"]')).toBeVisible();

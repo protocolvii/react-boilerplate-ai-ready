@@ -1,4 +1,39 @@
 # 项目级错误码登记表，唯一来源。新增前先查系统级快照。
 # 推荐从 100001 顺序递增，跳过 400000-400999、100403、100404 和已用号码。
 # 业务失败一律登记在这里，不要用系统级通用码代替。
-errors: []
+errors:
+  - errcode: 100001
+    key: EQUIPMENT_CATEGORY_NOT_FOUND
+    meaning: 设备分类不存在
+    http: 404
+    category: RESOURCE
+    tags: [equipment-category]
+    status: active
+  - errcode: 100002
+    key: EQUIPMENT_CATEGORY_PARENT_NOT_FOUND
+    meaning: 上级分类不存在
+    http: 404
+    category: RESOURCE
+    tags: [equipment-category]
+    status: active
+  - errcode: 100003
+    key: EQUIPMENT_CATEGORY_NAME_DUPLICATE
+    meaning: 同一上级下分类名称重复
+    http: 409
+    category: BUSINESS
+    tags: [equipment-category]
+    status: active
+  - errcode: 100004
+    key: EQUIPMENT_CATEGORY_CYCLE
+    meaning: 上级不能是自身或后代
+    http: 409
+    category: BUSINESS
+    tags: [equipment-category]
+    status: active
+  - errcode: 100005
+    key: EQUIPMENT_CATEGORY_HAS_CHILDREN
+    meaning: 存在子分类，不能删除
+    http: 409
+    category: BUSINESS
+    tags: [equipment-category]
+    status: active

@@ -1,6 +1,6 @@
 openapi: 3.1.1
 info:
-  title: 鉴权与用户接口
+  title: 鉴权、用户与设备分类接口
   version: 0.1.0
 servers:
   - url: /api
@@ -105,6 +105,126 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Unauthorized' }
+  /equipment-category:
+    get:
+      tags: [设备分类]
+      operationId: listEquipmentCategories
+      security:
+        - accessToken: []
+      responses:
+        '200':
+          description: 完整分类目录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentCategoryList' }
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+    post:
+      tags: [设备分类]
+      operationId: createEquipmentCategory
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentCategoryInput' }
+      responses:
+        '201':
+          description: 分类已创建
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentCategoryCreated' }
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryInvalid' }
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+        '404':
+          description: 目标或上级分类不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryMissingParent' }
+        '409':
+          description: 分类规则冲突
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDuplicate' }
+  /equipment-category/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/CategoryId' }
+    put:
+      tags: [设备分类]
+      operationId: updateEquipmentCategory
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentCategoryInput' }
+      responses:
+        '204':
+          description: 操作成功
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryInvalid' }
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+        '404':
+          description: 目标或上级分类不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryMissingTarget' }
+        '409':
+          description: 分类规则冲突
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryConflict' }
+    delete:
+      tags: [设备分类]
+      operationId: deleteEquipmentCategory
+      security:
+        - accessToken: []
+      responses:
+        '204':
+          description: 操作成功
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryInvalidId' }
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unauthorized' }
+        '404':
+          description: 目标或上级分类不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryMissing' }
+        '409':
+          description: 分类规则冲突
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryHasChildren' }
 components:
   securitySchemes:
     accessToken:
@@ -183,4 +303,89 @@ components:
       required: [errcode, errmsg]
       properties:
         errcode: { type: integer, const: 100403 }
+        errmsg: { type: string }
+    CategoryId: { type: integer, minimum: 1 }
+    CategoryParentId: { type: integer, minimum: 0, description: 0 表示顶层 }
+    CategoryName: { type: string, minLength: 1, pattern: '\S', description: 去首尾空白后非空 }
+    EquipmentCategoryList:
+      type: array
+      items: { $ref: '#/components/schemas/EquipmentCategory' }
+    EquipmentCategoryInput:
+      type: object
+      additionalProperties: false
+      required: [name, parent_id]
+      properties:
+        name: { $ref: '#/components/schemas/CategoryName' }
+        parent_id: { $ref: '#/components/schemas/CategoryParentId' }
+    EquipmentCategoryCreated:
+      type: object
+      additionalProperties: false
+      required: [id, uuid]
+      properties:
+        id: { $ref: '#/components/schemas/CategoryId' }
+        uuid: { type: string, format: uuid }
+    EquipmentCategory:
+      type: object
+      additionalProperties: false
+      required: [id, uuid, name, parent_id]
+      properties:
+        id: { $ref: '#/components/schemas/CategoryId' }
+        uuid: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/CategoryName' }
+        parent_id: { $ref: '#/components/schemas/CategoryParentId' }
+    CategoryInvalid:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, enum: [400001, 400002, 400003, 400006] }
+        errmsg: { type: string }
+    CategoryInvalidId:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, enum: [400002, 400003] }
+        errmsg: { type: string }
+    CategoryMissingParent:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, const: 100002 }
+        errmsg: { type: string }
+    CategoryDuplicate:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, const: 100003 }
+        errmsg: { type: string }
+    CategoryMissingTarget:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, enum: [100001, 100002] }
+        errmsg: { type: string }
+    CategoryConflict:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, enum: [100003, 100004] }
+        errmsg: { type: string }
+    CategoryMissing:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, const: 100001 }
+        errmsg: { type: string }
+    CategoryHasChildren:
+      type: object
+      additionalProperties: false
+      required: [errcode, errmsg]
+      properties:
+        errcode: { type: integer, const: 100005 }
         errmsg: { type: string }

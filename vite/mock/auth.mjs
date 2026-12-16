@@ -39,7 +39,7 @@ function deleteAuthorization({ params, state }) {
   return ok();
 }
 
-function isAuthenticated(req, sessions) {
+export function isAuthenticated(req, sessions) {
   return [...sessions.values()].some(item => item.accessToken === token(req) && item.expiresAt > Date.now());
 }
 

@@ -49,7 +49,7 @@ test('契约与模拟路由双向覆盖，方法和路径一致', () => {
   }
 });
 
-test('通过实际请求校验鉴权和用户接口的成功与错误响应', async t => {
+async function startMock(t) {
   const middleware = createMockMiddleware();
   const server = createServer((req, res) => middleware(req, res, () => res.writeHead(404).end()));
   server.listen(0, '127.0.0.1');
@@ -69,6 +69,11 @@ test('通过实际请求校验鉴权和用户接口的成功与错误响应', as
     return data;
   }
 
+  return request;
+}
+
+test('通过实际请求校验鉴权和用户接口的成功与错误响应', async t => {
+  const request = await startMock(t);
   const hash = value => createHash('md5').update(value).digest('hex');
   const password = hash('admin123');
   const next = hash('newpass123');
@@ -122,4 +127,49 @@ test('响应必须符合当前状态的允许集合，历史操作也不例外',
   assertApiResponse(id, 409, { errcode: 400009 });
   assert.throws(() => assertApiResponse(id, 409, { errcode: 100002 }), /exampleConflict 409\nbody.errcode 实际 100002 不被允许，期望 \[400009\]/);
   assert.throws(() => assertApiResponse('createAuthorization', 400, { errcode: 100002, errmsg: '失败' }), /createAuthorization 400\nbody.errcode 实际 100002 不被允许，期望 \[400\]/);
+});
+
+test('分类目录校验、移动、同级唯一和软删除', async t => {
+  const request = await startMock(t);
+  const { access_token: token } = await request('createAuthorization', 200, { body: { username: 'admin', password: createHash('md5').update('admin123').digest('hex') } });
+  const list = () => request('listEquipmentCategories', 200, { token });
+  const create = (name, parent_id, status = 201) => request('createEquipmentCategory', status, { token, body: { name, parent_id } });
+  const update = (id, name, parent_id, status = 204) => request('updateEquipmentCategory', status, { token, id, body: { name, parent_id } });
+  const remove = (id, status = 204) => request('deleteEquipmentCategory', status, { token, id });
+  for (const op of ['listEquipmentCategories', 'createEquipmentCategory', 'updateEquipmentCategory', 'deleteEquipmentCategory']) await request(op, 401, { id: 1 });
+  for (const parent of [undefined, null, '', '0', -1, 1.5]) await create('A', parent, 400);
+  await create('  ', 0, 400);
+  await remove('abc', 400);
+  await update(0, 'A', 0, 400);
+  const { id: a } = await create(' A ', 0);
+  const { id: b } = await create('B', 0);
+  const { id: c } = await create('A', a);
+  const { id: d } = await create('D', c);
+  assert.equal((await create(' a ', 0, 409)).errcode, 100003);
+  await update(a, 'A', 0);
+  assert.equal((await update(a, 'A', a, 409)).errcode, 100004);
+  assert.equal((await update(a, 'A', d, 409)).errcode, 100004);
+  assert.equal((await remove(a, 409)).errcode, 100005);
+  assert.equal((await update(c, 'b', 0, 409)).errcode, 100003);
+  await update(c, 'A', b);
+  const rows = await list();
+  assert.deepEqual(
+    rows,
+    [...rows].sort((x, y) => x.name.localeCompare(y.name, 'zh-CN') || x.id - y.id)
+  );
+  assert.equal(rows.find(x => x.id === a).name, 'A');
+  assert.equal(rows.find(x => x.id === c).parent_id, b);
+  assert.equal(rows.find(x => x.id === d).parent_id, c);
+  await remove(a);
+  assert.equal((await remove(a, 404)).errcode, 100001);
+  await update(a, 'A', 0, 404);
+  assert.equal((await create('E', a, 404)).errcode, 100002);
+  await update(c, 'C', a, 404);
+  assert.ok(!(await list()).some(x => x.id === a));
+  await update(c, 'A', 0);
+  await remove(d);
+  await remove(c);
+  await create('a', 0);
+  for (const row of (await list()).sort((x, y) => y.id - x.id)) await remove(row.id);
+  assert.deepEqual(await list(), []);
 });

@@ -13,6 +13,7 @@ async function backendStub(page) {
     if (path === '/authorizations' && request.method() === 'POST') {
       return route.fulfill({ json: { errcode: 0, errmsg: 'ok', id: 'production-test', access_token: 'test-only-access', refresh_token: 'test-only-refresh', expires_in: 7200 }, headers });
     }
+    if (path === '/equipment-category' && request.method() === 'GET') return route.fulfill({ json: [], headers });
     if (path === '/user' && request.method() === 'GET') return route.fulfill({ json: { errcode: 0, errmsg: 'ok', id: 1, username: 'admin' }, headers });
     return route.fulfill({ status: 404, json: { errcode: 404, errmsg: 'unconfigured test endpoint' }, headers });
   });
@@ -42,6 +43,9 @@ test('生产首页与修改密码路由正常，登录后仍无设计入口', as
   await expect(page.getByRole('button', { name: '开发工具', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '使用向导', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '打开设计配置', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: '设备分类管理' }).click();
+  await expect(page).toHaveURL('/equipment-category');
+  await expect(page.getByText('暂无设备分类')).toBeVisible();
   await page.goto('/change-password');
   await expect(page.getByLabel('原密码', { exact: true })).toBeVisible();
   await page.reload();
