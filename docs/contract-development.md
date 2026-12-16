@@ -170,6 +170,10 @@ components:
 
 `npm run test:contract` 检查错误响应中 `const` 和 `enum` 的码是否已登记。仅 `x-legacy: true` 的操作豁免登记检查。所有操作的实际响应仍须符合对应 HTTP 状态的 schema。
 
+## 起草与模式选择
+
+起草前先查[契约默认规则](contract-defaults.md)，按[模式选型](contract-defaults.md#如何选择契约模式)识别业务对象和相关操作。建议在「业务范围与关联 operationId」中写明所用模式，如「契约模式：树形目录」。命中默认时直接采用，把具体规则写进规格对应章节，不能只引用默认文档。用以下九节检查完整性。
+
 ## 业务规格模板
 
 在 `contracts/modules/` 下固定使用以下九节。不要复制字段表，字段形状以 `openapi.yaml` 为准。

@@ -31,7 +31,7 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 - 业务页面使用 `.js`，按需放在 `src/containers/<ModuleName>/index.js`。选择现有 StandardAdminLayout / WorkspaceLayout / MonitoringLayout 或 PageLayout，不重复创建顶部栏、侧栏和偏移计算。
 - 涉及真实或 Mock 异步业务时，按需读取 [Redux 与异步接口开发](../../../docs/redux-development.md)：先确认领域与契约，再按同一套 api / actions / reducer / selectors 分工实现；明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。临时请求和本地 UI 不机械建 Redux。
 - Redux 命名按[跨层映射表](../../../docs/redux-development.md#文件分工与命名映射)，四文件模板见 [docs/templates/redux](../../../docs/templates/redux/)，交付前运行 `npm run test:redux`。
-- 页面需要新增或修改接口时，先查看 `contracts/README.md` 中整份契约的状态。处于 `draft` 时，可随页面开发同步起草和调整 `contracts/openapi.yaml` 中的操作及 `contracts/modules/` 下的业务规格。处于 `frozen` 时，先按[局部重入规则](../../../docs/contract-development.md#状态与编辑规则)列出影响范围并取得确认，只开放相关内容，其余保持冻结。页面开发不得自行解除冻结，也不得给单个操作标记状态。格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
+- 页面需要新增或修改接口时，先查看 `contracts/README.md` 中整份契约的状态。处于 `draft` 时，可随页面开发同步起草和调整 `contracts/openapi.yaml` 中的操作及 `contracts/modules/` 下的业务规格。起草前先读[契约默认规则](../../../docs/contract-defaults.md)，按业务对象或相关操作识别契约模式并写进 `contracts/modules/` 下的规格。命中默认时直接采用，写成具体规则，不列为未决问题。只有默认未覆盖或采用默认风险明显偏高时才列入未决问题。处于 `frozen` 时，先按[局部重入规则](../../../docs/contract-development.md#状态与编辑规则)列出影响范围并取得确认，只开放相关内容，其余保持冻结。页面开发不得自行解除冻结，也不得给单个操作标记状态。格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
 - 已有接口优先复用已有契约，不为新页面另起路径或字段名。
 - 接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。
 - 纯视觉调整、Gallery 预览、只存在于组件内部的本地状态不触发契约变更。

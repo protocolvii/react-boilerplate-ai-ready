@@ -17,6 +17,8 @@
 
 ## 页面契约规则
 
+`create-ui-page` 起草契约和 `refine-contract` 审查契约前都先查[契约默认规则](contract-defaults.md)。起草时写明模式和具体规则，审查时核对选型与规则是否落实。按默认规则采用的行为与用户明确确认的决定分开记录。
+
 页面或原型需要后端接口时也使用页面流程同步起草契约。以下规则的执行步骤已写入 `create-ui-page` 的描述和第 3 节，详见[接口设计规范](api-conventions.md)和[契约维护](contract-development.md)。
 
 1. 页面需要后端支持的数据或业务行为时，在 `contracts/openapi.yaml` 增改对应操作，在 `contracts/modules/` 补充该域业务规格。原型期整份契约标为 `draft`，冻结后走局部重入。
