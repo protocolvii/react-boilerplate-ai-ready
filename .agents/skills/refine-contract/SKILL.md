@@ -5,7 +5,7 @@ description: 原型收敛、准备交后端或梳理业务域时，用于只读�
 
 # 收敛业务规格与接口契约
 
-先读取 [AGENTS.md](../../../AGENTS.md) 和 [api-policy.json](../../../api-policy.json)，按 operation 的第一个 tag 判断业务域，`domains` 优先于 `defaultMode`。没有操作时按已有后端资料确认域名。未经用户明确要求不得修改 `api-policy.json`。
+先读取 [AGENTS.md](../../../AGENTS.md) 和 [api-policy.json](../../../api-policy.json)，按 operation 的第一个 tag 判断业务域，`domains` 优先于 `defaultMode`。没有操作时按已有后端资料确认域名。用户要求只写页面、不用契约或 Mock 时，按 [AGENTS.md 的接口维护策略](../../../AGENTS.md#接口维护策略)判断授权范围并切换模式。
 
 `external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。审查时不把缺少契约或 Mock 列为问题，不起草、不冻结。混合任务逐域判断，仅对 `managed` 域执行以下流程。
 
