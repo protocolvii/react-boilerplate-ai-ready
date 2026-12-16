@@ -84,7 +84,9 @@ Helmet 从 `react-helmet-async` 导入，config 从 `@/config` 导入。面包�
 | headers  | 额外请求头                                                          |
 | needAuth | 默认 true，公开接口才设为 false                                     |
 
-request 注入鉴权凭据并返回完整响应。业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据（`res.body`），更新、删除返回 204，无响应体。现有鉴权接口沿用历史协议，录入契约时标注 `x-legacy: true`。契约与 Mock 形状以 `contracts/openapi.yaml` 为准，详见[契约维护](contract-development.md)。
+先读 [api-policy.json](../api-policy.json)，按[接口维护模式](contract-development.md#接口维护模式)确认业务域。未经用户明确要求不得修改 `api-policy.json`。`external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
+
+request 注入鉴权凭据并返回完整响应。`managed` 域业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据（`res.body`），更新、删除返回 204，无响应体。现有鉴权接口沿用历史协议，仅 `managed` 域录入契约时标注 `x-legacy: true`。`managed` 域契约与 Mock 形状以 `contracts/openapi.yaml` 为准，详见[契约维护](contract-development.md)。
 
 `dispatch(createActionAsync生成的action(...))` 返回 Promise，成功值为包含 request / success 的 action 对象，**不是直接返回 res 或 res.body**；失败会 reject action 对象。页面通过 selector 读取结果，reducer 从 action.err 提取错误。
 
@@ -265,7 +267,9 @@ SVG、图片、字体通过 Vite 原生导入或 CSS url() 使用；SVG 默认�
 
 使用 `npm run dev:mock` 启动本地模拟 API，默认端口为开发端口加 1，账号 admin / admin123。模拟登录、用户信息、token 刷新、修改密码和退出；修改密码和会话只存在于进程内存；Vite 内部重载时保留，停止并重新启动进程后重置。无需修改 PrivateRoute、鉴权或业务 API 调用。
 
-现有 Mock 的 `ok()` 会附加历史成功字段，新业务直接按契约返回状态码和数据。新页面需要模拟数据时，在 `vite/mock/` 下新增该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`，按相同请求和响应协议实现；未知 /api 接口返回 404，不伪装所有请求成功。模拟接口不得替代真实接口验证。普通 dev 使用配置的后端代理；mock 不能用于 build 或 preview。
+仅 `managed` 域新增或修改 Vite Mock。`external` 域缺少后端时使用本地测试数据并说明验证缺口。
+
+现有 Mock 的 `ok()` 会附加历史成功字段，新业务直接按契约返回状态码和数据。`managed` 域新页面需要模拟数据时，在 `vite/mock/` 下新增该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`，按相同请求和响应协议实现；未知 /api 接口返回 404，不伪装所有请求成功。模拟接口不得替代真实接口验证。普通 dev 使用配置的后端代理；mock 不能用于 build 或 preview。
 
 ## 任务收尾检查
 
@@ -274,7 +278,7 @@ SVG、图片、字体通过 Vite 原生导入或 CSS url() 使用；SVG 默认�
 | 检查方面 | 何时检查与收尾要求                                                                                                                                                          |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 组件选型 | 新页面或组件先完成 [组件发现与选型](ai-design/component-development.md#组件发现与选型)，说明复用的项目 / 官方能力；自行实现成熟基础能力时说明现有方案为何不足               |
-| 工程接入 | 公共业务组件检查 index.js 导出；页面检查统一导出、路由及条件性的菜单、needAuth；有 Redux 时核对注册与 selector；新增接口时核对 request 协议及必要的 Mock 路由               |
+| 工程接入 | 公共业务组件检查 index.js 导出；页面检查统一导出、路由及条件性的菜单、needAuth；有 Redux 时核对注册与 selector；新增接口时核对 request 协议，仅 `managed` 域同步 Mock 路由  |
 | 设计资产 | 本次新增的公共组件逐个核对 Component Gallery Preview / 注册映射；通用模板核对 Page Gallery 和页面模板说明。页面内部组件、普通业务页不机械注册；未注册的新增公共资产说明理由 |
 | 真实预览 | Preview 复用实际组件，状态与交互可运行；不重复 Shell，不把业务副作用带入 Gallery。使用语义 Token，公共 API 或模板用途变化时同步相关文档和调用处                             |
 

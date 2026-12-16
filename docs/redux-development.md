@@ -71,7 +71,8 @@ src/containers/Article/
 - 可以裁剪操作，已使用的操作必须保留完整命名。禁止缩写领域名或语义，如 `LIST`、`CLEAR`、`CREATE`、`EQUIPMENT_LIST`。前缀和常量重复领域名是有意设计。
 - 契约与 Redux 各按本层规则命名，保留 operationId，API 函数名为 Redux action 名加 `Api`。
 - 多词领域 `GasCylinder` 注册到 `gasCylinder`，前缀 `GAS_CYLINDER`。列表对应 `listGasCylinders → getGasCylinderList → GET_GAS_CYLINDER_LIST → GAS_CYLINDER_GET_GAS_CYLINDER_LIST → getGasCylinderListApi`。
-- 模块内相对导入。Article 和 /article 仅为示例，`managed` 域以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。`external` 域依据已有后端接口或文档适配请求、响应和错误处理，不套用示例协议。
+- 模块内相对导入。Article 和 /article 仅为示例，`managed` 域以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。`external` 域依据已有后端接口或文档适配请求、响应和错误处理，不套用示例协议。未经用户明确要求不得修改 `api-policy.json`。
+- `external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
 
 ## 四文件模板
 
@@ -84,7 +85,7 @@ requestId 模板只保护列表请求。详情、关联列表等若也有并发�
 
 **请求函数多行书写，不要压成一行。** endpoint、method、qs 或 body 各占一行，`dispatch` 和 `getState` 各占一行，照[模板](templates/redux/basic/api.js)写；这种写法 prettier 会原样保留，不要写成单行再指望工具去拆。
 
-仅复制本次需要的操作。业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据。列表返回 `{ items, page, per_page, record_count, page_count }`，详情返回 `{ id, uuid, name, status, publish_time }`，新增返回 `{ id, uuid }`。更新、删除返回 204，不读取响应体。实际字段不同就在边界显式适配，不用空数组伪装协议正确。
+仅复制本次需要的操作。`managed` 域示例中业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据。列表返回 `{ items, page, per_page, record_count, page_count }`，详情返回 `{ id, uuid, name, status, publish_time }`，新增返回 `{ id, uuid }`。更新、删除返回 204，不读取响应体。实际字段不同就在边界显式适配，不用空数组伪装协议正确。
 
 现有鉴权接口属于历史协议，见 `contracts/openapi.yaml` 中对应操作的 `x-legacy` 标记。
 
@@ -118,7 +119,7 @@ API 只组织请求，不 Toast、不跳转、不修改 reducer。直接返回 r
 1. 先确认接口方法、路径、参数、响应数据与业务错误；在现有领域按需建立四文件。
 2. 在 `src/reducers.js` 导入 reducer 并注册 `article`，与 selector 的 `state.article` 一致；保留 auth / user 和 RESET_STATE 全树清理。
 3. 页面通过 actions 发起请求、通过 selectors 读状态；按 [页面接入规范](development.md#新增页面的接入步骤) 完成 containers 导出、路由和条件性的菜单，业务页面默认 needAuth:true。
-4. 缺后端时在 `vite/mock/` 下补该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`；未知接口仍应 404。Gallery 本地示例不是这些接口的 Mock。
+4. 仅 `managed` 域缺后端时在 `vite/mock/` 下补该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`；未知接口仍应 404。Gallery 本地示例不是这些接口的 Mock。
 5. 按任务测试状态机、交互与实际请求；不要因为四文件存在就声称功能已完成。
 
 ## 页面如何发起和接收异步结果
@@ -274,16 +275,16 @@ export const deleteArticleOnce = id => (dispatch, getState) => deleteArticleApi(
 
 ## AI 完成清单
 
-| 环节     | 核对                                                                               |
-| -------- | ---------------------------------------------------------------------------------- |
-| 文件     | 领域正确，四文件按需创建，命名一致，UI 草稿没有无意义进入 Redux                    |
-| 接口     | 对照 `contracts/openapi.yaml` 核对方法、路径、参数顺序、0 / false / 空值及请求响应 |
-| 状态     | 初值完整，三个阶段结束 pending，列表 / 详情 / 提交互不混用，响应显式赋值           |
-| 页面     | 注册 reducer / selector 对齐，路由与菜单按需接入，加载 / 失败 / 空 / 重试具备      |
-| 操作     | 处理 reject，成功反馈只处理一次，保存失败保留输入，删除后保留查询并修正页码        |
-| 生命周期 | 进入 / 切换 / 关闭的清理范围明确，旧成功不触发跳转，并发时防过期响应               |
-| 机检     | 运行 `npm run test:redux`，修复错误并核查警告                                      |
-| 验证     | 相关 reducer / selector / API 参数测试；重要流程 Playwright，缺后端使用同协议 Mock |
+| 环节     | 核对                                                                                                                         |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 文件     | 领域正确，四文件按需创建，命名一致，UI 草稿没有无意义进入 Redux                                                              |
+| 接口     | 对照 `contracts/openapi.yaml` 核对方法、路径、参数顺序、0 / false / 空值及请求响应                                           |
+| 状态     | 初值完整，三个阶段结束 pending，列表 / 详情 / 提交互不混用，响应显式赋值                                                     |
+| 页面     | 注册 reducer / selector 对齐，路由与菜单按需接入，加载 / 失败 / 空 / 重试具备                                                |
+| 操作     | 处理 reject，成功反馈只处理一次，保存失败保留输入，删除后保留查询并修正页码                                                  |
+| 生命周期 | 进入 / 切换 / 关闭的清理范围明确，旧成功不触发跳转，并发时防过期响应                                                         |
+| 机检     | 运行 `npm run test:redux`，修复错误并核查警告                                                                                |
+| 验证     | 相关 reducer / selector / API 参数测试；重要流程 Playwright，缺后端时仅 `managed` 域补同协议 Mock，`external` 域说明验证缺口 |
 
 测试沿用现有 Vitest 配置与 Vite 别名；当前 redux-act-reducer 解析到安装包的 src，不另建一套模块解析或增补无关工具依赖。
 

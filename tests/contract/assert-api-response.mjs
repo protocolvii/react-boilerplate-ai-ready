@@ -16,7 +16,7 @@ const validators = new Map();
 
 // 仅重写引用地址，保留递归结构。
 function compile(schema) {
-  const root = { $defs: contract.components?.schemas ?? {}, ...schema };
+  const root = { $defs: contract.components.schemas, ...schema };
   const json = JSON.stringify(root, (key, value) => (key === '$ref' ? value.replace(/^#\/components\/schemas\//, '#/$defs/') : value));
   return ajv.compile(JSON.parse(json));
 }

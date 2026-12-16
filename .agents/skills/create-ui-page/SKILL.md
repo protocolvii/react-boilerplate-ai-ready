@@ -7,9 +7,9 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 
 在现有项目内实现页面，不另起应用。以下源码路径相对仓库根目录；先读取 [AGENTS.md](../../../AGENTS.md)，根据交付类型只读取需要的规范。
 
-涉及业务接口时先读 [api-policy.json](../../../api-policy.json)，按 operation 的第一个 tag 判定业务域，`domains` 优先于 `defaultMode`。无操作时依据后端资料确认业务域。未经用户明确要求不得切换模式。
+涉及业务接口时先读 [api-policy.json](../../../api-policy.json)，按 operation 的第一个 tag 判定业务域，`domains` 优先于 `defaultMode`。无操作时依据后端资料确认业务域。未经用户明确要求不得修改 `api-policy.json`。
 
-- `external` 域直接按已有接口或文档实现页面请求与错误处理，不起草或修改契约、不写 `contracts/modules/` 规格、不登记错误码、不新增或修改 Vite Mock。依据不足时说明缺口，不自行设计协议。交付报告注明接口依据和未验证项。
+- `external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。交付报告注明接口依据和未验证项。
 - `managed` 域按第 3 节维护契约。
 
 ## 1. 确定交付类型

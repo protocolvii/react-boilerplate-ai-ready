@@ -1,6 +1,10 @@
 # 接口契约
 
-整份契约当前为草稿（draft），由前端在开发页面时同步起草。
+先读 [api-policy.json](../api-policy.json)，按[接口维护模式](../docs/contract-development.md#接口维护模式)逐域判断。未经用户明确要求不得修改 `api-policy.json`。
+
+`external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
+
+整份契约当前为草稿（draft）。以下起草、登记与生成步骤仅适用于 `managed` 域，由前端在开发页面时同步起草。
 请求与响应结构以 `openapi.yaml` 为准，业务规则放在 `modules/`。
 历史接口的错误体只含 `errcode` 和 `errmsg`，400 对应 400，401 对应 100403。
 
@@ -12,6 +16,8 @@
 - `contracts/openapi.yaml` 按操作和状态限定允许的码，`contracts/modules/<domain>.md` 记录触发条件。详见[错误码与错误响应](../docs/contract-development.md#错误码与错误响应)。
 
 ## 契约检查
+
+接口变更运行 `npm run check:api-policy`。存量契约和 Mock 仍须双向匹配。
 
 预留命令名为 `contract:lint`、`contract:check` 和 `contract:diff`。
 第一版只实现检查功能（check），当前运行入口为 `npm run test:contract`。

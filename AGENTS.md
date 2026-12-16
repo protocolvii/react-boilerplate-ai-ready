@@ -4,10 +4,10 @@
 
 ## 接口维护策略
 
-接入或修改业务接口、编写 Mock 或审查契约前，先读根目录 [api-policy.json](api-policy.json)。按 OpenAPI operation 的第一个 tag 确定业务域，优先使用 `domains` 中的域配置，未配置时使用 `defaultMode`。尚无 operation 时按已有接口资料确认业务域。纯视觉、组件内部状态和静态预览不触发此流程。只有用户明确要求才能修改维护模式。
+接入或修改业务接口、编写 Mock 或审查契约前，先读根目录 [api-policy.json](api-policy.json)。按 OpenAPI operation 的第一个 tag 确定业务域，优先使用 `domains` 中的域配置，未配置时使用 `defaultMode`。尚无 operation 时按已有接口资料确认业务域。纯视觉、组件内部状态和静态预览不触发此流程。未经用户明确要求不得修改 `api-policy.json`。
 
 - `managed` 按契约规范同步维护 OpenAPI、业务规格、Mock 和测试。
-- `external` 直接依据已有后端接口开发，不新增或修改该域的契约、业务规格、错误码登记和 Vite Mock。缺少接口依据时说明缺口，不自行设计后端协议。
+- `external` 以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
 
 ## 按任务阅读
 
@@ -16,7 +16,7 @@
 | 任务                           | 最小阅读路径                                                                                                                                                          |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 普通业务页面                   | [设计系统](docs/design-system.md) 的布局 / 组件规则 + [业务开发指南](docs/development.md) 的页面接入及所用功能章节                                                    |
-| 新增或修改后端接口             | [接口设计规范](docs/api-conventions.md) + [契约维护](docs/contract-development.md)                                                                                    |
+| `managed` 域新增或修改后端接口 | [接口设计规范](docs/api-conventions.md) + [契约维护](docs/contract-development.md)                                                                                    |
 | 新增或修改异步接口、Redux 模块 | [Redux 与异步接口开发](docs/redux-development.md) 的文件分工、模板及当前业务流程章节；表单和 Mock 按需追加                                                            |
 | 页面状态 / URL 参数            | [Redux 与异步接口开发](docs/redux-development.md#url-就是页面状态)：哪些状态该进 URL、统一用 `useSearchParams`、异步默认值与非法值处理                                |
 | 新增或提取公共组件             | 设计系统相关规则 + [组件开发](docs/ai-design/component-development.md)，需要收录时再读 [Component Registry](docs/design-playground.md#component-registry新增公共组件) |
@@ -28,7 +28,7 @@
 | 工具逻辑或组件测试             | [单元与组件测试](docs/unit-testing.md)                                                                                                                                |
 | 页面交互、响应式或截图验证     | [浏览器验证](docs/browser-verification.md)                                                                                                                            |
 
-发生对应操作时才追加阅读：起草或审查契约前先看[契约默认规则](docs/contract-defaults.md)；新增或修改后端接口看 [接口设计规范](docs/api-conventions.md) 和 [契约维护](docs/contract-development.md)；新增 API / Redux 看 [异步业务规范](docs/redux-development.md)；Mock 看开发指南相关章节；复杂表单或统一校验反馈看 [表单开发](docs/form-development.md)；新增公共资产看对应 Gallery 注册规则；实施测试看对应测试文档。统一按 [任务收尾检查](docs/development.md#任务收尾检查) 核对，不适用项无需机械执行。
+发生对应操作时才追加阅读：仅 `managed` 域起草或审查契约前先看[契约默认规则](docs/contract-defaults.md)；仅 `managed` 域新增或修改后端接口看 [接口设计规范](docs/api-conventions.md) 和 [契约维护](docs/contract-development.md)；新增 API / Redux 看 [异步业务规范](docs/redux-development.md)；仅 `managed` 域编写 Mock 时看开发指南相关章节；复杂表单或统一校验反馈看 [表单开发](docs/form-development.md)；新增公共资产看对应 Gallery 注册规则；实施测试看对应测试文档。统一按 [任务收尾检查](docs/development.md#任务收尾检查) 核对，不适用项无需机械执行。
 
 用户可以直接要求图片、原型、图片转代码或业务开发，不强制先画图或先做原型。文档不绑定具体 Agent；不能假定其他工具自动读取 AGENTS.md，需要时引导其读取本文件。
 
@@ -96,7 +96,8 @@ npm run format:check
 npm run check:registry       # 注册字段、ID、Preview 和布局检查
 npm run test:design
 npm run test:mock
-npm run error-codes:build   # 生成错误码文档
+npm run check:api-policy    # 接口变更检查
+npm run error-codes:build   # 仅 managed 域登记变化时生成错误码文档
 npm run error-codes:check   # 检查生成物是否同步
 npm run test:contract       # 已纳入 npm test
 npm run build               # build/static，生产需 SPA 回退
@@ -106,7 +107,7 @@ npm run preview
 
 按 [任务收尾检查](docs/development.md#任务收尾检查) 根据修改范围选择验证：JS/React 检查 ESLint 和格式，CSS 检查 Stylelint；公共组件与页面检查适用的测试及 Gallery，路由、依赖和全局配置检查构建。全局 Token 变更额外验证 Playground；局部样式不强制执行完整主题矩阵。真实接口与模拟接口的验证范围分开说明。
 
-仅文档改动检查对应文档格式与链接。避免格式化无关文件；shadcn/ui 目录已排除。交付说明实际修改、验证和未覆盖内容；用户未授权时不提交、推送或部署。
+接口变更运行 `npm run check:api-policy`，`managed` 域另跑 `npm run test:contract`。仅文档改动检查对应文档格式与链接。避免格式化无关文件；shadcn/ui 目录已排除。交付说明实际修改、验证和未覆盖内容；用户未授权时不提交、推送或部署。
 
 ## Browser Verification
 
@@ -114,7 +115,7 @@ npm run preview
 
 - 新页面完成后实际在浏览器验证路由直达、布局、交互和 console 错误；关键交互在 `tests/e2e/` 添加 Playwright 测试。
 - 主题、公共组件和响应式变更检查 Design Playground，至少覆盖桌面/手机、浅深色与相关预设密度。
-- 无后端时复用现有 Mock；E2E 自动启动独立 3101 测试服务，不复用未知本地实例，不把模拟结果当真实后端验证。
+- 无后端时可复用现有 Mock，`external` 域不得自动补建；E2E 自动启动独立 3101 测试服务，不复用未知本地实例，不把模拟结果当真实后端验证。
 - 运行 `npm run test:e2e`，涉及生产路由和开发能力隔离时另运行 `npm run test:e2e:production`。生产验证独立构建，不能用 dev 通过代替。
 - 失败后读取截图、browser-log 和 Trace，调查原因；不得随意删除断言、skip、放宽视觉阈值或更新基准使测试通过。
 - 视觉候选可通过 `test:e2e:visual:capture` 生成，基准图片必须人工确认；Agent 未获明确授权不得更新或补建基准。
@@ -128,4 +129,4 @@ npm run preview
 - 新增可复用公共组件优先测试关键交互、pending、失败与重试，放 `tests/components/*.test.jsx`；业务源码仍按项目约定使用 `.js`。
 - 不要求每个简单 UI 组件都有单元测试；测试优先验证用户可观察行为和公开输入输出，不依赖内部实现。
 - 运行 `test:unit` / `test:components` 或 `test:vitest`；`npm test` 汇总 Vitest 与现有 Node 测试。新增业务页面仍优先通过 Playwright 进行页面验证。
-- 测试失败先调查并修复，不能通过删除、skip 或随意削弱断言掩盖问题。API 未完成继续复用既有 Vite Mock，不另建 MSW 系统。
+- 测试失败先调查并修复，不能通过删除、skip 或随意削弱断言掩盖问题。API 未完成时可复用既有 Vite Mock 或使用本地测试数据，不另建 MSW 系统。
