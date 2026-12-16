@@ -4,7 +4,9 @@
 
 ## 接口维护策略
 
-接入或修改业务接口、编写 Mock 或审查契约前，先读根目录 [api-policy.json](api-policy.json)。按 OpenAPI operation 的第一个 tag 确定业务域，优先使用 `domains` 中的域配置，未配置时使用 `defaultMode`。尚无 operation 时按已有接口资料确认业务域。纯视觉、组件内部状态和静态预览不触发此流程。未经用户明确要求不得修改 `api-policy.json`。
+接入或修改业务接口、编写 Mock 或审查契约前，先读根目录 [api-policy.json](api-policy.json)。按 OpenAPI operation 的第一个 tag 确定业务域，优先使用 `domains` 中的域配置，未配置时使用 `defaultMode`。尚无 operation 时按已有接口资料确认业务域。纯视觉、组件内部状态和静态预览不触发此流程。
+
+未经用户明确要求不得修改 `api-policy.json`。用户明确表示某个项目或模块“沿用已有接口，只写页面，不用契约或 Mock”即视为授权，无需说出配置名。先说明受影响的接口、路由和冻结范围，再仅将指定范围切到 `external`，保留已有资料和冻结状态。单次静态预览不改变维护模式。
 
 - `managed` 按契约规范同步维护 OpenAPI、业务规格、Mock 和测试。
 - `external` 以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。

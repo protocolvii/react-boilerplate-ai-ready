@@ -6,7 +6,7 @@
 
 让 AI 按统一规范开发前端，也让人更容易接手和维护。
 
-这是一个 React + JavaScript 前端脚手架，包含后台布局、公共组件、登录鉴权、接口契约和自动化测试。可以自己写代码，也可以让 AI 按 [AGENTS.md](AGENTS.md) 中的约定开发和验证。
+这是一个 AI 优先的 React + JavaScript 前端脚手架，包含后台布局、公共组件、登录鉴权、接口设计和自动化测试。可以自己写代码，也可以让 AI 按 [AGENTS.md](AGENTS.md) 中的约定开发和验证。
 
 ## 开始开发
 
@@ -21,36 +21,45 @@ npm ci
 | 先看页面，无需后端 | `npm run dev:mock` | `http://127.0.0.1:3001` | 使用 **admin** / **admin123** 登录                                  |
 | 连接真实后端       | `npm run dev`      | `http://127.0.0.1:3000` | 在 [src/config.js](src/config.js) 中替换 `dev.proxyTarget` 示例地址 |
 
-Mock 模式提供登录、用户信息、token 刷新、退出和修改密码，沿用真实请求和鉴权流程。重启开发进程后密码恢复，模拟会话失效。未配置的 `/api` 请求返回 404，不会转发到后端。生产构建和 preview 不启用 Mock。
+Mock 就是用本地模拟接口代替后端。项目自带的 Mock 提供登录、用户信息、token 刷新、退出和修改密码，沿用真实请求和鉴权流程。重启开发进程后密码恢复，模拟会话失效。未配置的 `/api` 请求返回 404，不会转发到后端。生产构建和 preview 不启用 Mock。
 
-登录后可从使用向导查看提示词，或进入[设计系统](#多主题-design-system)预览页面模板。准备接入业务时，先确认[接口维护模式](#接口维护模式)。
+登录后可从使用向导查看提示词，或进入[设计系统](#多主题-design-system)预览页面模板。准备接入业务时，先看看[是否需要契约](#接口维护模式)。
+
+## 什么是契约
+
+**契约就是项目里的接口说明书。** 以设备管理页为例，[`contracts/openapi.yaml`](contracts/openapi.yaml) 写清楚搜索设备要访问哪个接口路径、传哪些字段、会返回什么数据。`contracts/modules/*.md` 记录接口的行为规则，比如设备重名时能不能保存、删除后还能不能查到。这些规则叫作业务规格。
+
+需要新接口时，AI 可以一边写页面，一边根据页面需求自动生成后端接口设计，写进契约。后端照着实现，前后端联调时也能对照同一份说明书，减少反复改字段、改逻辑的情况。
 
 ## 接口维护模式
 
-[api-policy.json](api-policy.json) 决定每个业务域由谁维护接口。用 OpenAPI 操作的第一个 tag 精确匹配 `domains`，未匹配时使用 `defaultMode`。尚无操作时，用已有接口资料确认业务域。
+要不要让 AI 在这个仓库里维护这份说明书？按你的项目情况选择，配置在 [api-policy.json](api-policy.json)。
 
-- **`managed`（仓库默认）** 由本仓库同步维护 OpenAPI、业务规格、错误码、Vite Mock、页面和测试。
-- **`external`** 以已有后端为准，保留现有资产，不主动增改或删除该域的契约、业务规格、错误码登记和 Vite Mock。资料不足时先确认缺口，不自行设计接口。
+- **从零开发，需要 AI 设计接口**。保留默认的 `managed`，不用改配置。AI 会同步维护契约、Mock 和测试。
+- **已有后端，只想让 AI 写页面**。使用 `external`，AI 直接按已有接口写页面，不新增、修改或删除契约、业务规格、错误码登记和 Vite Mock。
+- **只有个别模块需要设计新接口**。默认用 `external`，在 `domains` 里单独指定例外。例如只为设备管理设计接口，就把下面的 `"domains": {}` 换成 `"domains": { "设备管理": "managed" }`。
 
-**重构前端并全部沿用已有后端**时，将配置设为：
+**整个项目都沿用已有接口**，可以直接对 AI 说：
+
+> 这个项目接口已经有了，不用写契约和 Mock，只写页面。
+
+AI 会说明影响，并把 `api-policy.json` 改成下面这样。你也可以自己改：
 
 ```json
 { "defaultMode": "external", "domains": {} }
 ```
 
-若只有设备管理需要在本仓库维护，可将 `domains` 改为 `{ "设备管理": "managed" }`。切换前确认受影响的接口、路由和冻结范围。存在 `external` 域时，运行 `npm run check:api-policy` 前需更新本地 `origin/main`，详见[维护模式与检查范围](docs/contract-development.md#接口维护模式)。
+连接真实后端用 `npm run dev`。切换模式不会关闭已有的 Mock 服务。模块名称怎么填、切换后怎么检查，见[接口维护模式详解](docs/contract-development.md#接口维护模式)。
 
 ## 让 AI 开发页面和起草契约
 
-项目 Skills 放在 [.agents/skills/](.agents/skills/)。工具未自动发现时，可以让 AI 先读 [AGENTS.md](AGENTS.md)，再按任务读取对应的 Skill。调用示例见[项目 Skills 使用与验证](docs/agent-skills.md)。
+Skill 是给 AI 的任务指南。使用默认的 `managed` 时，可以这样说：
 
-例如，在 `managed` 域可以这样描述需求：
+> 用 create-ui-page 做一个设备管理页，支持按名称搜索、分页、新增、编辑和删除。用 Mock 验证页面，列出需要我确认的业务规则。
 
-> 用 create-ui-page 做一个设备管理页，支持按名称搜索、分页、新增、编辑和删除。同步起草接口契约和业务规格，用 Mock 验证页面，列出需要我确认的业务规则。
+[create-ui-page](.agents/skills/create-ui-page/SKILL.md) 会按[契约默认规则](docs/contract-defaults.md)起草接口说明书。交给后端前，可以让 [refine-contract](.agents/skills/refine-contract/SKILL.md) 只读检查有没有遗漏。定稿后如何变更，见[契约维护](docs/contract-development.md#状态与编辑规则)。
 
-1. [create-ui-page](.agents/skills/create-ui-page/SKILL.md) 用于业务页面、交互原型、图片转页面和页面模板。在 `managed` 域需要后端支持时，按[接口设计规范](docs/api-conventions.md)在 [contracts/](contracts/README.md) 的 [openapi.yaml](contracts/openapi.yaml) 中定义请求和响应，按需在 `contracts/modules/<域>.md` 写业务规格，同步 Mock 和测试。
-2. 起草时参照[契约默认规则](docs/contract-defaults.md)，按数据关系和规模选择分页列表、树形目录等模式。把软删除、唯一性等通用默认写成具体规则，和用户已确认的决定分开记录。
-3. 原型稳定或准备交给后端时，用 [refine-contract](.agents/skills/refine-contract/SKILL.md) 先只读审查，再按授权落实规则。仅在明确要求且满足条件时冻结。冻结后变更见[契约维护](docs/contract-development.md)。
+工具没有自动发现时，让 AI 先读 [AGENTS.md](AGENTS.md)。更多示例见[项目 Skills 使用与验证](docs/agent-skills.md)。
 
 新增或提取公共组件时使用 [create-ui-component](.agents/skills/create-ui-component/SKILL.md)。简单文案和局部样式修改可直接处理。
 
