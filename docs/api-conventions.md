@@ -71,7 +71,7 @@ HTTP 状态码与错误体并行表意。2xx 表示成功，直接返回数据�
 
 ## 鉴权
 
-- 请求头为 `Authorization: Bearer {access_token}`；权限要求写在文档里，scope 名与代码保持一致。
+- 请求头为 `Authorization: Bearer {access_token}`；权限要求写在文档里，scope 名与代码保持一致：普通用户 `ROLE_MEMBER`、管理员 `ROLE_ADMIN`；有其它登录身份时按其角色命名，如老师 `ROLE_TEACHER`。
 - `POST /authorizations` 提交 `username` 和经 MD5 处理的 `password`，返回 `id`、`access_token`、`expires_in`（7200 秒）、`refresh_token`。
 - 刷新和删除使用 `/authorizations/{auth_uuid}`，参数名按实现保留。各设备独立过期，不同身份分开路径命名空间。
 - **鉴权族是单数规则的例外**：`/authorizations` 保持复数，这是既有实现，新项目不跟着改名。
