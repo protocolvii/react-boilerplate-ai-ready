@@ -91,7 +91,7 @@ npm run test:design
 npm run test:mock
 npm run error-codes:build   # 生成错误码文档
 npm run error-codes:check   # 检查生成物是否同步
-npm run contract:check      # 第一版仅规划此项，当前尚未接入
+npm run test:contract       # 已纳入 npm test
 npm run build               # build/static，生产需 SPA 回退
 npm run build:staging
 npm run preview
