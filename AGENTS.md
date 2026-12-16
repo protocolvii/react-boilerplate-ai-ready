@@ -29,7 +29,7 @@
 
 - [create-ui-component](.agents/skills/create-ui-component/SKILL.md)：新增、提取公共组件，或扩展其重要交互与变体。
 - [create-ui-page](.agents/skills/create-ui-page/SKILL.md)：新增业务页面、可交互 React 原型、图片转页面或通用页面模板。需要后端接口时同步执行[页面契约规则](docs/agent-skills.md#页面契约规则)。
-- `refine-contract`（预留，尚未实现）：原型收敛后梳理业务规格并冻结契约。
+- [refine-contract](.agents/skills/refine-contract/SKILL.md)：只读审查业务规格与契约，按授权落实规则、冻结契约或处理冻结后变更。
 
 只加载与任务匹配的 Skill；简单文案和局部样式修复不执行创建流程。不支持自动发现的 Agent 可直接读取上述文件，仍按本文和 docs 执行；不要求安装个人级工具。
 
