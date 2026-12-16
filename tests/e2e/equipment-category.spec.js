@@ -13,7 +13,11 @@ test('设备分类直达、刷新、新增、改名移动与删除', async ({ pa
   await button('新增分类').click();
   await button('保存').click();
   await expect(page.getByText('请输入分类名称')).toBeVisible();
-  await page.getByLabel('分类名称', { exact: true }).fill(name);
+  const input = page.getByLabel('分类名称', { exact: true });
+  await input.fill('  ' + '😀'.repeat(201) + '  ');
+  await button('保存').click();
+  await expect(page.getByText('分类名称不能超过 200 个字符')).toBeVisible();
+  await input.fill('  ' + name + '😀'.repeat(200 - name.length) + '  ');
   await choose(page, '上级分类', '动力设备');
   await button('保存').click();
   await expect(row).toContainText('动力设备');

@@ -37,3 +37,10 @@ errors:
     category: BUSINESS
     tags: [equipment-category]
     status: active
+  - errcode: 100006
+    key: EQUIPMENT_CATEGORY_IN_USE
+    meaning: 分类已被设备引用，不能删除
+    http: 409
+    category: BUSINESS
+    tags: [equipment-category]
+    status: active

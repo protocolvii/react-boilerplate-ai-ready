@@ -12,6 +12,7 @@
 | 100003 | EQUIPMENT_CATEGORY_NAME_DUPLICATE | 同一上级下分类名称重复 | 409 | BUSINESS | — | active |
 | 100004 | EQUIPMENT_CATEGORY_CYCLE | 上级不能是自身或后代 | 409 | BUSINESS | — | active |
 | 100005 | EQUIPMENT_CATEGORY_HAS_CHILDREN | 存在子分类，不能删除 | 409 | BUSINESS | — | active |
+| 100006 | EQUIPMENT_CATEGORY_IN_USE | 分类已被设备引用，不能删除 | 409 | BUSINESS | — | active |
 
 ## 系统级（本项目可能使用）
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Helmet } from 'react-helmet-async';
 import { Folder, CornerDownRight, Plus, RefreshCw } from 'lucide-react';
+import { z } from 'zod';
 import { toast } from 'sonner';
 import { StandardAdminLayout } from '@/design-system/layouts';
 import { PageHeader, PageContent, PageSection, DataTable, ConfirmDialog, EmptyState } from '@/components';
@@ -14,6 +15,12 @@ import { getErrorMessage } from '@/utils/error';
 import { getEquipmentCategoryList, createEquipmentCategory, updateEquipmentCategory, deleteEquipmentCategory, initData } from './actions';
 import { parentOptions, selectEquipmentCategory, selectEquipmentCategoryList } from './selectors';
 
+const categoryName = z
+  .string()
+  .trim()
+  .min(1, '请输入分类名称')
+  .refine(value => [...value].length <= 200, '分类名称不能超过 200 个字符');
+
 function Editor({ item, rows, onClose, onSave }) {
   const [name, setName] = useState(item.name);
   const [parent, setParent] = useState(String(item.parent_id));
@@ -22,11 +29,12 @@ function Editor({ item, rows, onClose, onSave }) {
   async function submit(event) {
     event.preventDefault();
     if (pending) return;
-    if (!name.trim()) {
-      setError('请输入分类名称');
+    const result = categoryName.safeParse(name);
+    if (!result.success) {
+      setError(result.error.issues[0].message);
       return;
     }
-    const body = { name: name.trim(), parent_id: Number(parent) };
+    const body = { name: result.data, parent_id: Number(parent) };
     setPending(true);
     try {
       await onSave(item.id ? updateEquipmentCategory(item.id, body) : createEquipmentCategory(body));
@@ -195,7 +203,7 @@ export default function EquipmentCategory() {
         <ConfirmDialog
           open
           title="删除分类"
-          description={'确定删除“' + deleting.path + '”吗？有子分类时无法删除。'}
+          description={'确定删除“' + deleting.path + '”吗？有子分类或被设备引用时无法删除。'}
           confirmLabel="确认删除"
           onOpenChange={open => {
             if (!open) setDeleting(null);

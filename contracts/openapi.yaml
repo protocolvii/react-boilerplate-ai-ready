@@ -133,7 +133,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/EquipmentCategoryInput' }
       responses:
-        '201':
+        '200':
           description: 分类已创建
           content:
             application/json:
@@ -224,7 +224,7 @@ paths:
           description: 分类规则冲突
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CategoryHasChildren' }
+              schema: { $ref: '#/components/schemas/CategoryDeleteConflict' }
 components:
   securitySchemes:
     accessToken:
@@ -306,7 +306,7 @@ components:
         errmsg: { type: string }
     CategoryId: { type: integer, minimum: 1 }
     CategoryParentId: { type: integer, minimum: 0, description: 0 表示顶层 }
-    CategoryName: { type: string, minLength: 1, pattern: '\S', description: 去首尾空白后非空 }
+    CategoryName: { type: string, minLength: 1, pattern: '^\s*\S[\s\S]{0,199}\s*$', description: 去首尾空白后为 1 至 200 个 Unicode 码点 }
     EquipmentCategoryList:
       type: array
       items: { $ref: '#/components/schemas/EquipmentCategory' }
@@ -338,7 +338,7 @@ components:
       additionalProperties: false
       required: [errcode, errmsg]
       properties:
-        errcode: { type: integer, enum: [400001, 400002, 400003, 400006] }
+        errcode: { type: integer, enum: [400001, 400002, 400003, 400005, 400006] }
         errmsg: { type: string }
     CategoryInvalidId:
       type: object
@@ -382,10 +382,10 @@ components:
       properties:
         errcode: { type: integer, const: 100001 }
         errmsg: { type: string }
-    CategoryHasChildren:
+    CategoryDeleteConflict:
       type: object
       additionalProperties: false
       required: [errcode, errmsg]
       properties:
-        errcode: { type: integer, const: 100005 }
+        errcode: { type: integer, enum: [100005, 100006] }
         errmsg: { type: string }

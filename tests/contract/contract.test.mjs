@@ -129,16 +129,43 @@ test('响应必须符合当前状态的允许集合，历史操作也不例外',
   assert.throws(() => assertApiResponse('createAuthorization', 400, { errcode: 100002, errmsg: '失败' }), /createAuthorization 400\nbody.errcode 实际 100002 不被允许，期望 \[400\]/);
 });
 
+test('分类名称模式按去首尾空白后的 Unicode 码点限制长度', () => {
+  const pattern = new RegExp(contract.components.schemas.CategoryName.pattern, 'u');
+  assert.match('  ' + '😀'.repeat(200) + '  ', pattern);
+  assert.doesNotMatch('  ' + '😀'.repeat(201) + '  ', pattern);
+  assert.doesNotMatch('   ', pattern);
+});
+
+test('设备引用冲突仅适用于删除分类', () => {
+  const error = { errcode: 100006, errmsg: '分类已被设备引用，不能删除' };
+  assertApiResponse('deleteEquipmentCategory', 409, error);
+  for (const operation of ['createEquipmentCategory', 'updateEquipmentCategory']) {
+    assert.throws(() => assertApiResponse(operation, 409, error), /100006 不被允许/);
+  }
+});
+
 test('分类目录校验、移动、同级唯一和软删除', async t => {
   const request = await startMock(t);
   const { access_token: token } = await request('createAuthorization', 200, { body: { username: 'admin', password: createHash('md5').update('admin123').digest('hex') } });
   const list = () => request('listEquipmentCategories', 200, { token });
-  const create = (name, parent_id, status = 201) => request('createEquipmentCategory', status, { token, body: { name, parent_id } });
+  const create = (name, parent_id, status = 200) => request('createEquipmentCategory', status, { token, body: { name, parent_id } });
   const update = (id, name, parent_id, status = 204) => request('updateEquipmentCategory', status, { token, id, body: { name, parent_id } });
   const remove = (id, status = 204) => request('deleteEquipmentCategory', status, { token, id });
   for (const op of ['listEquipmentCategories', 'createEquipmentCategory', 'updateEquipmentCategory', 'deleteEquipmentCategory']) await request(op, 401, { id: 1 });
   for (const parent of [undefined, null, '', '0', -1, 1.5]) await create('A', parent, 400);
   await create('  ', 0, 400);
+  for (const length of [199, 200]) {
+    const name = '😀'.repeat(length);
+    const { id } = await create('  ' + name + '  ', 0);
+    assert.equal((await list()).find(row => row.id === id).name, name);
+    await update(id, '　' + name + '　', 0);
+    await remove(id);
+  }
+  const tooLong = '  ' + '😀'.repeat(201) + '  ';
+  const before = await list();
+  assert.equal((await create(tooLong, 0, 400)).errcode, 400005);
+  assert.equal((await update(before[0].id, tooLong, 0, 400)).errcode, 400005);
+  assert.deepEqual(await list(), before);
   await remove('abc', 400);
   await update(0, 'A', 0, 400);
   const { id: a } = await create(' A ', 0);

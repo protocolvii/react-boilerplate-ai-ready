@@ -38,6 +38,7 @@ async function handler({ req, params, state }) {
     if (parentId < 0 || !Number.isSafeInteger(parentId)) return rangeError();
     name = body.name.trim();
     if (!name) return fail(400, '请输入分类名称', 400001);
+    if ([...name].length > 200) return fail(400, '分类名称不能超过 200 个字符', 400005);
   }
   // 请求体读取完毕后再取当前目录，校验与写入之间没有异步间隙。
   const active = records.filter(item => !item.deleted);
@@ -62,7 +63,7 @@ async function handler({ req, params, state }) {
   }
   const identity = { id: records.length + 1, uuid: randomUUID() };
   records.push({ ...identity, ...values });
-  return { status: 201, body: identity };
+  return { status: 200, body: identity };
 }
 const path = '/equipment-category';
 export const equipmentCategoryRoutes = [
