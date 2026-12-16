@@ -23,33 +23,23 @@ npm ci
 
 Mock 就是用本地模拟接口代替后端。项目自带的 Mock 提供登录、用户信息、token 刷新、退出和修改密码，沿用真实请求和鉴权流程。重启开发进程后密码恢复，模拟会话失效。未配置的 `/api` 请求返回 404，不会转发到后端。生产构建和 preview 不启用 Mock。
 
-登录后可从使用向导查看提示词，或进入[设计系统](#多主题-design-system)预览页面模板。准备接入业务时，先看看[是否需要契约](#接口维护模式)。
+登录后可从使用向导查看提示词，或进入[设计系统](#多主题-design-system)预览页面模板。准备接入业务时，先看下一节。
 
 ## 什么是契约
 
-**契约就是项目里的接口说明书。** 以设备管理页为例，[`contracts/openapi.yaml`](contracts/openapi.yaml) 写清楚搜索设备要访问哪个接口路径、传哪些字段、会返回什么数据。`contracts/modules/*.md` 记录接口的行为规则，比如设备重名时能不能保存、删除后还能不能查到。这些规则叫作业务规格。
+**契约就是项目里的接口说明书**：[`contracts/openapi.yaml`](contracts/openapi.yaml) 写接口路径、请求字段和返回数据，`contracts/modules/*.md` 写接口的行为规则。AI 一边写页面，一边按页面需求生成这份后端接口设计，后端照着实现，联调时对照同一份说明书。
 
-需要新接口时，AI 可以一边写页面，一边根据页面需求自动生成后端接口设计，写进契约。后端照着实现，前后端联调时也能对照同一份说明书，减少反复改字段、改逻辑的情况。
+## 要不要契约和 Mock
 
-## 接口维护模式
+默认开启（`managed`）：AI 写页面时同步生成契约和 Mock，验证完再交给后端。
 
-要不要让 AI 在这个仓库里维护这份说明书？按你的项目情况选择，配置在 [api-policy.json](api-policy.json)。
-
-- **从零开发，需要 AI 设计接口**。保留默认的 `managed`，不用改配置。AI 会同步维护契约、Mock 和测试。
-- **已有后端，只想让 AI 写页面**。使用 `external`，AI 直接按已有接口写页面，不新增、修改或删除契约、业务规格、错误码登记和 Vite Mock。
-- **只有个别模块需要设计新接口**。默认用 `external`，在 `domains` 里单独指定例外。例如只为设备管理设计接口，就把下面的 `"domains": {}` 换成 `"domains": { "设备管理": "managed" }`。
-
-**整个项目都沿用已有接口**，可以直接对 AI 说：
-
-> 这个项目接口已经有了，不用写契约和 Mock，只写页面。
-
-AI 会说明影响，并把 `api-policy.json` 改成下面这样。你也可以自己改：
+不想用契约和 Mock，把 [api-policy.json](api-policy.json) 改成 `external`，或者直接对 AI 说「不用契约和 Mock，只写页面」：
 
 ```json
 { "defaultMode": "external", "domains": {} }
 ```
 
-连接真实后端用 `npm run dev`。切换模式不会关闭已有的 Mock 服务。模块名称怎么填、切换后怎么检查，见[接口维护模式详解](docs/contract-development.md#接口维护模式)。
+之后 AI 直接按已有后端接口写页面，不生成契约、业务规格和 Mock。只有个别模块要设计新接口时，默认设 `external`，在 `domains` 里把该模块设为 `managed`，例如 `"domains": { "设备管理": "managed" }`。连接真实后端用 `npm run dev`；细节见[接口维护模式](docs/contract-development.md#接口维护模式)。
 
 ## 让 AI 开发页面和起草契约
 
