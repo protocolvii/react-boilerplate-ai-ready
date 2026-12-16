@@ -1,6 +1,48 @@
 # 在项目中维护接口契约
 
-前端在做页面和编写 Mock 时同步起草契约。先按[接口设计规范](api-conventions.md)确定路径、字段和枚举，原型收敛后用 [refine-contract](../.agents/skills/refine-contract/SKILL.md) 沿用户操作审查业务规则。准备交后端时先只读报告缺口，不自动冻结。
+## 接口维护模式
+
+先读根目录 [api-policy.json](../api-policy.json)。OpenAPI operation 的第一个 tag 是业务域，例如「鉴权」「用户」。按域名精确匹配 `domains`，未命中时采用项目的 `defaultMode`。两处模式只接受下表中的值。尚无操作时从已有后端资料确认域名。
+
+| 模式       | 接口依据                  | 本仓库维护范围                                                                                                                           |
+| ---------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `managed`  | 仓库内 OpenAPI 与业务规格 | 同步维护契约、规格、错误码登记、Vite Mock、页面和测试                                                                                    |
+| `external` | 已有后端接口或文档        | 以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。 |
+
+**整个项目重构，全部沿用已有后端**
+
+```json
+{ "defaultMode": "external", "domains": {} }
+```
+
+**大部分沿用已有后端，仅设备管理由本仓库维护**
+
+```json
+{ "defaultMode": "external", "domains": { "设备管理": "managed" } }
+```
+
+**新项目默认维护契约，仅设备分类沿用已有后端**
+
+```json
+{ "defaultMode": "managed", "domains": { "设备分类": "external" } }
+```
+
+未经用户明确要求不得修改 `api-policy.json`。切换前列出受影响的操作、路由和冻结范围。
+
+- `external` → `managed` 时按已有后端整理契约与规格，真实后端行为优先，记录文档差异并补齐 Mock 和测试。
+- `managed` → `external` 时保留已有资料和冻结状态，无需先清理。
+
+`external` 域接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
+
+### 检查范围
+
+运行 `npm run check:api-policy` 校验配置、首个 tag 和每条 Mock 路由的 `operationId`。存量不因模式报错。`npm run test:contract` 仍要求非空契约，并双向核对所有操作和路由。
+
+- 有 `external` 域时，使用本地 `git merge-base origin/main HEAD` 为基线，通过 `git diff` 比较到当前工作区，检查 `contracts/` 和 `vite/mock/` 中新增、修改或类型变化的文件，另用 `git ls-files --others --exclude-standard` 收集未忽略的新文件。覆盖分支提交、暂存和未暂存的合并结果，重命名按新路径检查。仅排除维护说明 `contracts/README.md`。删除不在自动检查范围内，仍须遵守维护策略。
+- 本地检查前更新 `origin/main`，PR 环境需拉取目标分支及足够的历史。找不到共同祖先时检查失败，不自动联网。全为 `managed` 时不依赖 Git 基线。
+- 混合模式下，OpenAPI 取变化操作的新旧首个 tag，Mock 模块按文件中直接声明的 `operationId` 关联操作，同一模块涉及多个域时任一为 `external` 即拦截。无法关联时按去掉扩展名的文件名匹配域（如 `contracts/modules/设备管理.md`），未命中使用默认模式。共享 schema、错误码表和动态路由的归属仍需人工核对。
+
+以下流程仅适用于 `managed` 域。前端在做页面和编写 Mock 时同步起草契约。先按[接口设计规范](api-conventions.md)确定路径、字段和枚举，原型收敛后用 [refine-contract](../.agents/skills/refine-contract/SKILL.md) 沿用户操作审查业务规则。准备交后端时先只读报告缺口，不自动冻结。
 
 ## 目录与所有权
 
@@ -233,7 +275,7 @@ components:
 当前只有 `npm run test:contract`，已纳入 `npm test`。`contract:lint` 和 `contract:diff` 仅为预留命令名。
 
 1. **契约结构**。每个操作的 `operationId` 必须非空且唯一，路径模板中的参数必须声明为必填，每个操作至少声明一个具体的 2xx 成功响应或 `2XX`。检查所有以 `#/` 开头的内部 `$ref` 能否解析。
-2. **Mock 路由**。按 `operationId` 双向核对契约操作与 Mock 路由，并检查 HTTP 方法和路径模板是否一致。
+2. **Mock 路由**。按 `operationId` 双向核对契约操作与全部 Mock 路由，并检查 HTTP 方法和路径模板是否一致。
 3. **Mock 响应**。启动本地 Mock 服务，按已有鉴权和用户用例发送 HTTP 请求，核对预期状态码。按实际状态码、状态码范围、`default` 的顺序匹配响应定义，用 Ajv 校验 JSON 响应体。对于 204，校验器要求响应体为 `undefined` 且契约不声明 `content`。当前请求用例未触发 204，且请求助手遇到 204 会直接传入 `undefined`，不检查原始响应体。
 4. **项目级登记表**。`errcode` 为正安全整数，不得占用 `400000–400999`、`100403`、`100404`。`key` 用大写字母开头，各段由大写字母或数字组成，段间用单个下划线连接。号码和 key 各自唯一，均不得与系统快照冲突。`meaning` 为非空字符串，`http` 为 400–599 的整数，`category` 限[接口设计规范](api-conventions.md#错误)中的六类，`status` 限 `active` 或 `deprecated`。`trigger`（非空字符串）和 `tags`（非空字符串组成的数组）均可省略。
 5. **错误响应**。每个 4xx、5xx 错误响应都要有非空 `content`，每种媒体类型都要有对象 schema，在 `properties` 中声明 `errcode` 并将其列入 `required`。非历史操作必须逐个声明具体 HTTP 状态，禁止 `4XX`、`5XX` 和 `default`，因为这些响应无法唯一对应登记的 HTTP 状态。每个允许的码都必须已登记且 `http` 与响应状态一致。
