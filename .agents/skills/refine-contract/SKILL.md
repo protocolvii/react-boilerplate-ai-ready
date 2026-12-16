@@ -5,7 +5,11 @@ description: 原型收敛、准备交后端或梳理业务域时，用于只读�
 
 # 收敛业务规格与接口契约
 
-先读取 [AGENTS.md](../../../AGENTS.md)、[契约状态](../../../contracts/README.md)、[契约默认规则](../../../docs/contract-defaults.md)、[接口设计规范](../../../docs/api-conventions.md)和[契约维护](../../../docs/contract-development.md)。以下源码路径相对仓库根目录。
+先读取 [AGENTS.md](../../../AGENTS.md) 和 [api-policy.json](../../../api-policy.json)，按 operation 的第一个 tag 判断业务域，`domains` 优先于 `defaultMode`。没有操作时按已有后端资料确认域名。未经用户明确要求不得修改模式。
+
+审查 `external` 域时说明该域接口不归本仓库维护，不把缺少契约或 Mock 列为问题，不起草、不冻结。混合任务逐域判断，仅对 `managed` 域执行以下流程。
+
+对 `managed` 域继续读取[契约状态](../../../contracts/README.md)、[契约默认规则](../../../docs/contract-defaults.md)、[接口设计规范](../../../docs/api-conventions.md)和[契约维护](../../../docs/contract-development.md)。以下源码路径相对仓库根目录。
 
 ## 1. 按用户意图选择入口
 

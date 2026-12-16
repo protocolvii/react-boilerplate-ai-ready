@@ -1,11 +1,16 @@
 ---
 name: create-ui-page
-description: 在现有 React JavaScript 脚手架中新增业务页面、可交互 React 原型、根据设计图片实现页面、创建通用页面模板或将已确认原型工程化时使用；页面需要后端接口时同步起草契约。组织组件复用、工程接入和浏览器验证；不用于只生成设计图片或简单局部修复。
+description: 在现有 React JavaScript 脚手架中新增业务页面、可交互 React 原型、根据设计图片实现页面、创建通用页面模板或将已确认原型工程化时使用；页面需要 managed 域接口时同步起草契约。组织组件复用、工程接入和浏览器验证；不用于只生成设计图片或简单局部修复。
 ---
 
 # 创建 UI 页面
 
 在现有项目内实现页面，不另起应用。以下源码路径相对仓库根目录；先读取 [AGENTS.md](../../../AGENTS.md)，根据交付类型只读取需要的规范。
+
+涉及业务接口时先读 [api-policy.json](../../../api-policy.json)，按 operation 的第一个 tag 判定业务域，`domains` 优先于 `defaultMode`。无操作时依据后端资料确认业务域。未经用户明确要求不得切换模式。
+
+- `external` 域直接按已有接口或文档实现页面请求与错误处理，不起草或修改契约、不写 `contracts/modules/` 规格、不登记错误码、不新增或修改 Vite Mock。依据不足时说明缺口，不自行设计协议。交付报告注明接口依据和未验证项。
+- `managed` 域按第 3 节维护契约。
 
 ## 1. 确定交付类型
 
@@ -29,13 +34,13 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 ## 3. 实现与接入
 
 - 业务页面使用 `.js`，按需放在 `src/containers/<ModuleName>/index.js`。选择现有 StandardAdminLayout / WorkspaceLayout / MonitoringLayout 或 PageLayout，不重复创建顶部栏、侧栏和偏移计算。
-- 涉及真实或 Mock 异步业务时，按需读取 [Redux 与异步接口开发](../../../docs/redux-development.md)：先确认领域与契约，再按同一套 api / actions / reducer / selectors 分工实现；明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。临时请求和本地 UI 不机械建 Redux。
+- 涉及真实或 Mock 异步业务时，按需读取 [Redux 与异步接口开发](../../../docs/redux-development.md)：先确认领域与接口依据，再按同一套 api / actions / reducer / selectors 分工实现；明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。临时请求和本地 UI 不机械建 Redux。
 - Redux 命名按[跨层映射表](../../../docs/redux-development.md#文件分工与命名映射)，四文件模板见 [docs/templates/redux](../../../docs/templates/redux/)，交付前运行 `npm run test:redux`。
-- 页面需要新增或修改接口时，先查看 `contracts/README.md` 中整份契约的状态。处于 `draft` 时，可随页面开发同步起草和调整 `contracts/openapi.yaml` 中的操作及 `contracts/modules/` 下的业务规格。起草前先读[契约默认规则](../../../docs/contract-defaults.md)，按业务对象或相关操作识别契约模式并写进 `contracts/modules/` 下的规格。命中默认时直接采用，写成具体规则，不列为未决问题。只有默认未覆盖或采用默认风险明显偏高时才列入未决问题。处于 `frozen` 时，先按[局部重入规则](../../../docs/contract-development.md#状态与编辑规则)列出影响范围并取得确认，只开放相关内容，其余保持冻结。页面开发不得自行解除冻结，也不得给单个操作标记状态。格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
-- 已有接口优先复用已有契约，不为新页面另起路径或字段名。
-- 接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。
+- `managed` 域页面需要新增或修改接口时，先查看 `contracts/README.md` 中整份契约的状态。处于 `draft` 时，可随页面开发同步起草和调整 `contracts/openapi.yaml` 中的操作及 `contracts/modules/` 下的业务规格。起草前先读[契约默认规则](../../../docs/contract-defaults.md)，按业务对象或相关操作识别契约模式并写进 `contracts/modules/` 下的规格。命中默认时直接采用，写成具体规则，不列为未决问题。只有默认未覆盖或采用默认风险明显偏高时才列入未决问题。处于 `frozen` 时，先按[局部重入规则](../../../docs/contract-development.md#状态与编辑规则)列出影响范围并取得确认，只开放相关内容，其余保持冻结。页面开发不得自行解除冻结，也不得给单个操作标记状态。格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
+- `managed` 域已有接口优先复用已有契约，不为新页面另起路径或字段名。
+- `managed` 域接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。
 - 纯视觉调整、Gallery 预览、只存在于组件内部的本地状态不触发契约变更。
-- 交付报告写清新增或修改的 `operationId`、契约状态和未决问题。
+- `managed` 域交付报告写清新增或修改的 `operationId`、契约状态和未决问题。
 - 按交付目标实现表单、搜索、分页、弹窗等交互，覆盖实际涉及的加载、空数据、失败及重复提交状态。只有需要时才接入现有 API、Redux 或 Vite Mock；不修改鉴权绕过后端，不把静态演示宣称为真实接口验证。
 - 需要正式业务路由时同步 `src/containers/index.js`，在 `src/routes.js` 兜底路由之前配置 `{ path, component, needAuth }`，其中 component 是组件函数。业务后台默认 `needAuth: true`；菜单和 reducer 按需接入，不机械创建整套模块。
 - 原型也使用当前工程入口与既有登录保护，只有明确公开的页面才取消保护。仅用于 Gallery 的模板 Preview 不必额外新增业务路由。
@@ -52,6 +57,6 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、可交�
 - 按 [浏览器验证](../../../docs/browser-verification.md) 使用 Playwright 打开真实页面 URL，检查直达、刷新、登录返回、关键交互、适用的异常与空状态、桌面和移动端、控制台错误及非预期横向溢出。模板还要验证对应 Playground 预览切换。
 - 图片转页面需在可比较的视口和数据下截图检查，说明主要差异；不自动更新视觉基准。关键页面交互按需补充 E2E，抽出的逻辑或重要组件交互参考 [单元与组件测试](../../../docs/unit-testing.md)，避免重复测试同一流程。
 - 修改全局 Tokens 时额外运行 `npm run test:design`，并按 [Playground 规范](../../../docs/design-playground.md) 检查受影响的主题、浅深色、密度、响应式与输入状态；普通局部页面修改不强制执行完整主题矩阵。
-- 涉及接口或契约变更时，交付前运行 `npm run test:contract`。
+- 涉及接口或契约变更时，交付前运行 `npm run check:api-policy`，`managed` 域另运行 `npm run test:contract`。
 - 按 [任务收尾检查](../../../docs/development.md#任务收尾检查) 选择 Lint、格式、测试和必要的生产构建；不能把开发服务验证等同于生产隔离验证。测试失败先调查原因，不删断言或跳过测试掩盖问题。
 - 报告交付类型、修改文件、实际访问地址、组件选型、数据来源（静态 / Mock / 真实 API）、工程接入、Gallery 同步或不适用原因、实际执行的命令及结果、截图 / Trace 位置、未完成和未验证项。不能运行浏览器时明确说明；不自动提交 Git。

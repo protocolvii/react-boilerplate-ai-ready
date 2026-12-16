@@ -2,6 +2,13 @@
 
 本文件是所有 AI Agent 的项目入口。先阅读相关文档，再检查目标模块与实际组件 API。保持已有业务流程与已确认的设计风格，不做无关重构。
 
+## 接口维护策略
+
+接入或修改业务接口、编写 Mock 或审查契约前，先读根目录 [api-policy.json](api-policy.json)。按 OpenAPI operation 的第一个 tag 确定业务域，优先使用 `domains` 中的域配置，未配置时使用 `defaultMode`。尚无 operation 时按已有接口资料确认业务域。纯视觉、组件内部状态和静态预览不触发此流程。只有用户明确要求才能修改维护模式。
+
+- `managed` 按契约规范同步维护 OpenAPI、业务规格、Mock 和测试。
+- `external` 直接依据已有后端接口开发，不新增或修改该域的契约、业务规格、错误码登记和 Vite Mock。缺少接口依据时说明缺口，不自行设计后端协议。
+
 ## 按任务阅读
 
 先读取本文件与目标源码，从下表选择最匹配的起点，只读相关章节；不要把所有匹配行展开为全文阅读清单。交付类型不明确时先看 [AI 设计任务分类](docs/ai-design-guidelines.md#根据用户目标选择能力)。
@@ -68,7 +75,7 @@
 - 菜单配置在 `src/components/MainMenu/items.js`，分组使用 `{ key, label, icon, children }`，叶节点使用 to；根据 URL 选中，不传 Ant Design 菜单参数。
 - 业务接口与 Redux 按 [统一模块套路](docs/redux-development.md) 开发：领域内按需维护 api / actions / reducer / selectors，在 src/reducers.js 注册并与 selector 对齐。临时请求可用普通 thunk，表单草稿和弹窗保持本地；不要为每个接口另建模块。
 - action type 加模块大写前缀；createAction / createActionAsync、createReducer 的 REQUEST / SUCCESS / FAILURE 与 Immer 用法见业务开发指南，不套用其他 Redux 库示例。
-- 改接口必须同步契约与 Mock，纯视觉改动不动契约。业务成功响应无壳，更新、删除返回 204，详见[契约维护](docs/contract-development.md)。
+- 按[接口维护策略](#接口维护策略)处理接口变更。仅 `managed` 域同步契约与 Mock。该模式下业务成功响应无壳，更新、删除返回 204，详见[契约维护](docs/contract-development.md)。
 - API 通过 `@/utils/api` 的 request 调用，默认鉴权，公开接口才设 needAuth:false。成功数据在 res.body / action.res.body，失败在 action.err；错误用 `@/utils/error` 提取。
 - createActionAsync 的 dispatch 成功值在 action.success.res.body，失败原因在 rejected.failure.err；普通 thunk 以自身返回值为准。默认 action 不携带调用参数或 requestId，必须处理 reject。不重复弹通知，不在 render 中 toast；Root 已有全局 Toaster。
 - 复杂业务表单推荐 React Hook Form + Zod，字段反馈复用官方 FieldError，在输入框下预留一行紧凑错误区域，避免校验时表单跳动；分页跳转等紧凑工具栏使用 ValidationPopover 浮层；操作反馈用根节点统一 Sonner，辅助说明用 Tooltip；详见 [表单开发](docs/form-development.md)。简单搜索、分页和独立开关不强制 RHF；采用自定义错误 UI 时仅该 form 使用 noValidate，不全局禁用原生校验。列表处理加载 / 失败 / 空数据、搜索与分页条件。

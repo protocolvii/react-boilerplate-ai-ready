@@ -17,6 +17,8 @@
 
 ## 页面契约规则
 
+涉及业务接口时，`create-ui-page` 和 `refine-contract` 都先读 [api-policy.json](../api-policy.json)，按首个 tag 匹配业务域，域配置优先于默认模式。按[接口维护模式](contract-development.md#接口维护模式)分域处理。`external` 域直接依据已有后端开发，无需起草、审查或冻结契约，不维护规格、错误码登记和 Vite Mock。以下规则仅适用于 `managed` 域。
+
 `create-ui-page` 起草契约和 `refine-contract` 审查契约前都先查[契约默认规则](contract-defaults.md)。起草时写明模式和具体规则，审查时核对选型与规则是否落实。按默认规则采用的行为与用户明确确认的决定分开记录。
 
 页面或原型需要后端接口时也使用页面流程同步起草契约。以下规则的执行步骤已写入 `create-ui-page` 的描述和第 3 节，详见[接口设计规范](api-conventions.md)和[契约维护](contract-development.md)。

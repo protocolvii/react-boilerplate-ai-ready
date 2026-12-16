@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../contracts/openapi.yaml', import.meta.
 export const contract = load(source, { json: false });
 export const operations = new Map();
 
-for (const [path, item] of Object.entries(contract.paths)) {
+for (const [path, item] of Object.entries(contract.paths ?? {})) {
   for (const [key, operation] of Object.entries(item)) {
     if (!['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'].includes(key)) continue;
     const method = key.toUpperCase();

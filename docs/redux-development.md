@@ -2,7 +2,7 @@
 
 ## 新增列表页必读
 
-1. 先查契约和已有领域，api、actions、reducer、selectors 四文件按需裁剪。
+1. 先读 [api-policy.json](../api-policy.json)，按[接口维护模式](contract-development.md#接口维护模式)确认业务域和接口依据，api、actions、reducer、selectors 四文件按需裁剪。
 2. 普通列表复制[普通模板](templates/redux/basic/)，同一槽可能并发时复制 [requestId 模板](templates/redux/requestId/)。
 3. 按[命名映射](#文件分工与命名映射)替换领域名。列表沿用以下顺序。
    `getArticleList → GET_ARTICLE_LIST → ARTICLE_GET_ARTICLE_LIST → getArticleListApi`。
@@ -71,7 +71,7 @@ src/containers/Article/
 - 可以裁剪操作，已使用的操作必须保留完整命名。禁止缩写领域名或语义，如 `LIST`、`CLEAR`、`CREATE`、`EQUIPMENT_LIST`。前缀和常量重复领域名是有意设计。
 - 契约与 Redux 各按本层规则命名，保留 operationId，API 函数名为 Redux action 名加 `Api`。
 - 多词领域 `GasCylinder` 注册到 `gasCylinder`，前缀 `GAS_CYLINDER`。列表对应 `listGasCylinders → getGasCylinderList → GET_GAS_CYLINDER_LIST → GAS_CYLINDER_GET_GAS_CYLINDER_LIST → getGasCylinderListApi`。
-- 模块内相对导入。Article 和 /article 仅为示例，真实接口以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。
+- 模块内相对导入。Article 和 /article 仅为示例，`managed` 域以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。`external` 域依据已有后端接口或文档适配请求、响应和错误处理，不套用示例协议。
 
 ## 四文件模板
 
