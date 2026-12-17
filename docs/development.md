@@ -15,7 +15,7 @@
    这里使用项目的 `component` 字段，值是组件函数，不是 JSX。业务后台默认设置 `needAuth: true`；登录等明确公开的页面不加。`PrivateRoute` 负责登录校验。
 
 4. 需要菜单入口时，在 `src/components/MainMenu/items.js` 的 `menuItems` 数组中添加 `{ to: '/articles', label: '文章管理', icon: FileText }`，并从 `lucide-react` 导入图标。
-5. 页面使用 Redux 模块时，在 `src/reducers.js` 的 `combineReducers` 中注册 reducer，字段名必须与 selector 一致。
+5. 涉及后端业务数据的列表、详情、增删改必须接入领域 Redux，在 `src/reducers.js` 的 `combineReducers` 中注册 reducer，字段名必须与 selector 一致。
 
 ### 首个业务模块与默认使用向导
 
@@ -66,13 +66,18 @@ Helmet 从 `react-helmet-async` 导入，config 从 `@/config` 导入。面包�
 
 ## Redux 模块：一套连贯的实现示例
 
-完整四文件模板、命名、状态分工及列表 / 详情 / 编辑 / 删除 / 上传流程统一维护在 [Redux 命名映射](redux-development.md#文件分工与命名映射)与[四文件模板](redux-development.md#四文件模板)。先判断是否需要共享业务状态，再按领域扩展 api、actions、reducer、selectors，不为每个弹窗机械建模块。
+完整四文件模板、命名、状态分工及列表 / 详情 / 编辑 / 删除 / 上传流程统一维护在 [Redux 命名映射](redux-development.md#文件分工与命名映射)与[四文件模板](redux-development.md#四文件模板)。
+
+- 新增或修改涉及真实或 Mock 后端业务数据的列表、详情、增删改，即使只有一个页面使用，也必须在所属 Redux 领域维护 `api.js`、`actions.js`、`reducer.js`、`selectors.js` 四文件，在 `src/reducers.js` 注册 reducer，注册键与 selector 一致。已有领域直接扩展，不为每个页面或接口新建模块。
+- 业务请求统一由 `api.js` 调用项目 `request`。页面通过 dispatch 发起请求，通过 selector 读取服务端业务状态，纯视图可接收 props。禁止页面或其辅助文件直接请求业务接口、调用领域 API 或用组件局部状态替代领域服务端数据。
+- 纯静态页和 Gallery 本地演示无需 Redux。表单草稿、弹窗、选中行等 UI 状态可留在组件内。上传、下载、临时签名等短期结果可用已有领域的普通 thunk 返回，无需单独入库。
+- `managed` 域同步维护 OpenAPI、业务规格、Mock 和相关测试。`external` 域沿用已有后端接口，Redux 数据层要求不变。
 
 下文 Article 片段使用该模板的 getArticleList、createArticle、clearError、resetSubmit，以及对应 selectors；它们是教学契约，不是脚手架已有接口。新增模块必须在 src/reducers.js 注册，才能使用 state.article；保留现有 RESET_STATE 清理。
 
 ## 请求、鉴权与异步错误
 
-业务接口统一使用 `@/utils/api` 的 request，不直接使用 fetch 或自行读写 token。
+领域 `api.js` 统一使用 `@/utils/api` 的 request，不直接使用 fetch 或自行读写 token。
 
 | 参数     | 说明                                                                |
 | -------- | ------------------------------------------------------------------- |
@@ -273,12 +278,12 @@ SVG、图片、字体通过 Vite 原生导入或 CSS url() 使用；SVG 默认�
 
 ## 任务收尾检查
 
-按本次改动选择适用项，不要求每次执行全部流程，也不为满足清单制造 Redux、接口、公共组件或模板。没有涉及的项可略过；涉及但尚未完成的项应在交付中说明。
+按本次改动选择适用项，不要求每次执行全部流程，也不为满足清单制造接口、公共组件或模板。没有涉及的项可略过；涉及但尚未完成的项应在交付中说明。
 
 | 检查方面 | 何时检查与收尾要求                                                                                                                                                          |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 组件选型 | 新页面或组件先完成 [组件发现与选型](ai-design/component-development.md#组件发现与选型)，说明复用的项目 / 官方能力；自行实现成熟基础能力时说明现有方案为何不足               |
-| 工程接入 | 公共业务组件检查 index.js 导出；页面检查统一导出、路由及条件性的菜单、needAuth；有 Redux 时核对注册与 selector；新增接口时核对 request 协议，仅 `managed` 域同步 Mock 路由  |
+| 工程接入 | 公共业务组件检查 index.js 导出；页面检查统一导出、路由及条件性的菜单、needAuth；业务数据核对注册与 selector；新增接口时核对 request 协议，仅 `managed` 域同步 Mock 路由     |
 | 设计资产 | 本次新增的公共组件逐个核对 Component Gallery Preview / 注册映射；通用模板核对 Page Gallery 和页面模板说明。页面内部组件、普通业务页不机械注册；未注册的新增公共资产说明理由 |
 | 真实预览 | Preview 复用实际组件，状态与交互可运行；不重复 Shell，不把业务副作用带入 Gallery。使用语义 Token，公共 API 或模板用途变化时同步相关文档和调用处                             |
 
@@ -290,6 +295,7 @@ SVG、图片、字体通过 Vite 原生导入或 CSS url() 使用；SVG 默认�
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 仅文档                        | 对应文档格式、本地链接和引用的章节 / 命令；不需要构建或浏览器测试                                                                                                                                                  |
 | 接口 / 契约                   | 涉及接口或契约变更时运行 `npm run check:api-policy`，`managed` 域另运行 `npm run test:contract`（均已纳入 `npm test`）                                                                                             |
+| Redux 数据层                  | 新增或修改后端业务数据接入、Redux 模块或检查器时运行 `npm run test:redux`（已纳入 `npm test`），核对四文件、注册、页面调用和契约匹配                                                                               |
 | JS / React / CSS              | JS 与 React 执行 ESLint、格式检查；CSS 执行 Stylelint；修复局部样式只检查相关控件、状态和受影响视口，不强制完整主题矩阵                                                                                            |
 | 工具逻辑 / 交互组件           | 按影响补充和运行相关 Vitest / RTL 或已有 Node 测试；公共组件关键交互、错误和 pending 应有有意义的验证，简单静态 UI 不强制新增单元测试                                                                              |
 | 页面 / 通用模板               | 用 Playwright 检查实际 URL、直达与刷新、适用的登录返回、关键交互、空 / 错误状态和桌面 / 手机；模板另检查预览深链与切换；无后端时说明静态或 Mock 数据范围                                                           |

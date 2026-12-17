@@ -75,7 +75,10 @@
 - `src/routes.js` 使用 `{ path, component, needAuth }`；业务后台默认 needAuth:true。路由组件从 containers 统一导出，不用其他路由配置 API。
 - 首个正式业务模块接入时，移除左侧默认“使用向导”菜单，用业务菜单替换，并将 `/` 的默认向导 / 空状态改为实际业务首页或使用 React Router 跳转到首个业务路由。保留 `/getting-started` 的开发专用路由及右上角向导入口，不删除向导源码，不影响后续查阅；未要求业务首页时先与用户确认入口。
 - 菜单配置在 `src/components/MainMenu/items.js`，分组使用 `{ key, label, icon, children }`，叶节点使用 to；根据 URL 选中，不传 Ant Design 菜单参数。
-- 业务接口与 Redux 按 [统一模块套路](docs/redux-development.md) 开发：领域内按需维护 api / actions / reducer / selectors，在 src/reducers.js 注册并与 selector 对齐。临时请求可用普通 thunk，表单草稿和弹窗保持本地；不要为每个接口另建模块。
+- 新增或修改涉及真实或 Mock 后端业务数据的列表、详情、增删改，即使只有一个页面使用，也必须在所属 Redux 领域维护 `api.js`、`actions.js`、`reducer.js`、`selectors.js` 四文件，在 `src/reducers.js` 注册 reducer，注册键与 selector 一致。已有领域直接扩展，不为每个页面或接口新建模块。
+- 业务请求统一由 `api.js` 调用项目 `request`。页面通过 dispatch 发起请求，通过 selector 读取服务端业务状态，纯视图可接收 props。禁止页面或其辅助文件直接请求业务接口、调用领域 API 或用组件局部状态替代领域服务端数据。
+- 纯静态页和 Gallery 本地演示无需 Redux。表单草稿、弹窗、选中行等 UI 状态可留在组件内。上传、下载、临时签名等短期结果可用已有领域的普通 thunk 返回，无需单独入库。
+- `managed` 域同步维护 OpenAPI、业务规格、Mock 和相关测试。`external` 域沿用已有后端接口，Redux 数据层要求不变。 具体流程见 [Redux 与异步接口开发](docs/redux-development.md)。
 - action type 加模块大写前缀；createAction / createActionAsync、createReducer 的 REQUEST / SUCCESS / FAILURE 与 Immer 用法见业务开发指南，不套用其他 Redux 库示例。
 - 按[接口维护策略](#接口维护策略)处理接口变更。仅 `managed` 域同步契约与 Mock。该模式下业务成功响应无壳，更新、删除返回 204，详见[契约维护](docs/contract-development.md)。
 - API 通过 `@/utils/api` 的 request 调用，默认鉴权，公开接口才设 needAuth:false。成功数据在 res.body / action.res.body，失败在 action.err；错误用 `@/utils/error` 提取。
@@ -97,6 +100,7 @@ npm run stylelint
 npm run format:check
 npm run check:registry       # 注册字段、ID、Preview 和布局检查
 npm run test:design
+npm run test:redux          # 业务数据层、注册与契约反查
 npm run test:mock
 npm run check:api-policy    # 接口变更检查
 npm run error-codes:build   # 仅 managed 域登记变化时生成错误码文档
@@ -109,7 +113,7 @@ npm run preview
 
 按 [任务收尾检查](docs/development.md#任务收尾检查) 根据修改范围选择验证：JS/React 检查 ESLint 和格式，CSS 检查 Stylelint；公共组件与页面检查适用的测试及 Gallery，路由、依赖和全局配置检查构建。全局 Token 变更额外验证 Playground；局部样式不强制执行完整主题矩阵。真实接口与模拟接口的验证范围分开说明。
 
-接口变更运行 `npm run check:api-policy`，`managed` 域另跑 `npm run test:contract`。仅文档改动检查对应文档格式与链接。避免格式化无关文件；shadcn/ui 目录已排除。交付说明实际修改、验证和未覆盖内容；用户未授权时不提交、推送或部署。
+新增或修改后端业务数据接入、Redux 模块或检查器时运行 `npm run test:redux`。接口变更运行 `npm run check:api-policy`，`managed` 域另跑 `npm run test:contract`。仅文档改动检查对应文档格式与链接。避免格式化无关文件；shadcn/ui 目录已排除。交付说明实际修改、验证和未覆盖内容；用户未授权时不提交、推送或部署。
 
 ## Browser Verification
 
