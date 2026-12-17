@@ -37,6 +37,7 @@ AI 可以很快生成页面，但在缺少项目约定时，今天写的设备�
 | 先试用，再调整外观   | [开始开发](#开始开发) → [多主题 Design System](#多主题-design-system) → [页面模板](docs/page-templates.md)                   |
 | 让 AI 做页面或改功能 | [AGENTS.md](AGENTS.md) → [项目 Skills](#项目-skills)，也可以直接描述需求                                                     |
 | 和后端确定接口       | [要不要契约和 Mock](#要不要契约和-mock) → [接口设计规范](docs/api-conventions.md) → [契约维护](docs/contract-development.md) |
+| 开发或审查业务数据层 | [Redux 与异步接口开发](docs/redux-development.md) → [模板入口](docs/templates/redux/README.md)                               |
 | 自己开发或审查代码   | [技术栈和目录](#技术栈和目录) → [业务开发指南](docs/development.md) → [常用命令](#常用命令)                                  |
 | 验证和上线           | [浏览器验证](#浏览器验证) → [单元与组件测试](#单元与组件测试) → [环境配置](#环境配置) → [发布](#发布)                        |
 
@@ -100,7 +101,7 @@ npm run test:contract          # 校验接口契约与 Mock 的一致性
 npm run error-codes:build      # 生成 docs/error-codes.md
 npm run error-codes:check      # 检查错误码文档是否同步
 npm run test:mock              # 模拟接口与运行模式
-npm run test:redux             # Redux 代码规范
+npm run test:redux             # Redux 请求分层、四文件完整性、注册与契约反查
 npm run test:design            # 设计系统、导航与注册表等
 npm run check:registry         # 单独检查组件和页面注册表
 npm run test:vitest            # 单元与组件测试

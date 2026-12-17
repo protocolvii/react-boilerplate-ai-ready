@@ -33,7 +33,8 @@ npm run test:mock          # 原有 Mock HTTP 测试，需要本地端口监听�
 npm run test:e2e           # 独立运行 Playwright，不包含在 npm test 中
 ```
 
-`test:redux` 使用 Node Test Runner，扫描 `src/containers/*/` 直属的 api、actions、reducer、selectors 文件，任一文件即可纳入。另直接解析[两套模板](templates/redux/)并运行内存正反例。ERROR 会阻断汇总测试，WARN 需要人工核对。命名见[跨层映射表](redux-development.md#文件分工与命名映射)。
+- `npm run test:redux` 使用 Node Test Runner 做静态规范检查，递归扫描 `src/containers` 发现业务请求，检查页面请求分层、领域四文件完整性和 reducer 注册，按 `managed` 域请求方法与路径反查 OpenAPI。另直接解析[两套模板](templates/redux/README.md)并运行反例测试。ERROR 阻断汇总测试，WARN 需要人工核对。命名见[跨层映射表](redux-development.md#文件分工与命名映射)。
+- `npm run test:unit` 通过 Vitest 执行[模板行为测试](../tests/unit/redux-templates.test.js)，在真实 Redux store 中只替换 request 网络边界，验证参数、异步阶段、Promise、selector、清理和列表并发。`npm test` 汇总两类检查。
 
 本配置使用兼容项目既有 Node 22.12 / 24.0 要求的 jsdom 28，不因测试抬高项目的 Node 最低版本；显式导入 Vitest API，不依赖全局 describe/it/expect。`tests/setup.js` 提供 jest-dom 匹配器；每个测试结束后 cleanup DOM、清理 localStorage/sessionStorage、恢复真实定时器，配置自动清理 mock 调用记录和恢复 spy。不要无依据地添加 matchMedia、ResizeObserver 等全局假实现以掩盖浏览器问题，确有需要时按被测组件用途提供最小实现。当前 setup 为 Radix Switch / Popover Arrow 提供 jsdom 缺少的 ResizeObserver 空实现，仅支持组件挂载，不模拟布局或定位。
 

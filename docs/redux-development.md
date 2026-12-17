@@ -1,19 +1,21 @@
 # Redux 模块与异步接口开发
 
-## 新增列表页必读
+## 架构约束与适用范围
 
-1. 先读 [api-policy.json](../api-policy.json)，按[接口维护模式](contract-development.md#接口维护模式)确认业务域和接口依据，api、actions、reducer、selectors 四文件按需裁剪。
-2. 普通列表复制[普通模板](templates/redux/basic/)，同一槽可能并发时复制 [requestId 模板](templates/redux/requestId/)。
-3. 按[命名映射](#文件分工与命名映射)替换领域名。列表沿用以下顺序。
-   `getArticleList → GET_ARTICLE_LIST → ARTICLE_GET_ARTICLE_LIST → getArticleListApi`。
-4. 不直接照搬 operationId 作为 action 名。标准操作使用完整命名和具名常量。
-5. API、action、selector 优先具名导出，reducer 默认导出。
-6. 普通异步用 createActionAsync，API 业务参数在前，末尾是 dispatch 和 getState。
-7. reducer 显式声明初值，分别实现 REQUEST、SUCCESS、FAILURE。
-8. 分页组合用 createSelector，返回分页五字段、isFetching 和 failed。
-9. 在 src/reducers.js 注册 reducer，与根 selector 读取的节点对齐。
-10. 处理 dispatch 的 reject，同一错误只提示一次。
-11. 完成后运行 `npm run test:redux`，再验证实际交互。
+业务数据沿用 React Redux + Redux Thunk + redux-act-reducer + Immer + Reselect。新增或修改异步业务前，先按 [api-policy.json](../api-policy.json) 和[接口维护模式](contract-development.md#接口维护模式)确认维护模式，阅读本文相关章节，检查接口协议和目标模块源码。不引入第二套请求 / 状态框架，不把 UI 库的表单 API 混进 Redux。
+
+涉及真实或 Mock 后端业务数据的模块，即使只有一个页面，也必须在所属领域维护 `api.js`、`actions.js`、`reducer.js`、`selectors.js`，并在 `src/reducers.js` 注册。页面只通过 dispatch 发起请求、通过 selector 读取服务端业务状态。禁止页面及其辅助文件直接请求业务接口、调用领域 API 或用组件局部状态替代领域服务端数据。
+
+<a id="新增列表页必读"></a>
+
+## 新增或修改业务模块必读
+
+1. [判断数据归属](#先判断放在哪里)，确认是否涉及后端业务数据、是否已有领域，以及适用 `managed` 还是 `external`。
+2. [理解数据流](#完整模块数据流与文件结构)，核对页面、四文件与根 reducer 的关系，避免绕过 dispatch 和 selector。
+3. [选择模板](#四文件模板)，根据列表并发和清理后的响应风险选 basic 或 requestId。
+4. [替换命名并裁剪操作](#文件分工与命名映射)，保留所用操作的完整命名。
+5. 按[工程接入顺序](#工程接入顺序)注册领域并[接入页面](#页面如何发起和接收异步结果)，处理 dispatch 的 reject，同一错误只提示一次。
+6. 按[完成清单](#ai-完成清单)运行 `npm run test:redux`，验证状态变化和实际交互。
 
 ## 例外索引
 
@@ -27,18 +29,20 @@
 
 ## 先判断放在哪里
 
-| 场景                                           | 文件与状态归属                                                                    |
-| ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| 领域列表、详情、CRUD 或跨页面共享的服务端数据  | 在领域模块维护 `api.js / actions.js / reducer.js / selectors.js`                  |
-| 同一领域增加查询或操作                         | 扩展已有模块；不是每个接口、弹窗、Tab 都另建四文件                                |
-| 上传、下载、临时签名、仅当前组件使用的短期结果 | 可在已有 api / actions 中增加普通 thunk，由调用方管理局部状态；不机械加入 reducer |
-| 表单草稿、弹窗、当前选中行                     | Hooks / React Hook Form；不把每次键入同步到 Redux                                 |
-| 静态页面、Gallery 本地演示                     | 不为套模板创建 Redux 或虚构后端                                                   |
-| 多个位置同时使用不同查询的同类数据             | 明确实例 / 父实体归属，按 key 分槽或使用独立局部状态，不能共用一个列表槽互相覆盖  |
+| 场景                                           | 文件与状态归属                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 领域列表、详情、CRUD 或跨页面共享的服务端数据  | 在领域模块维护 `api.js / actions.js / reducer.js / selectors.js`                                 |
+| 同一领域增加查询或操作                         | 扩展已有模块；不是每个接口、弹窗、Tab 都另建四文件                                               |
+| 上传、下载、临时签名、仅当前组件使用的短期结果 | 可在已有 api / actions 中增加普通 thunk，由调用方管理局部状态；不机械加入 reducer                |
+| 表单草稿、弹窗、当前选中行                     | Hooks / React Hook Form；不把每次键入同步到 Redux                                                |
+| 静态页面、Gallery 本地演示                     | 不为套模板创建 Redux 或虚构后端                                                                  |
+| 多个位置同时使用不同查询的同类数据             | 明确实例 / 父实体归属，在领域内按 key 分槽，纯视图状态可各自局部管理，不能共用一个列表槽互相覆盖 |
 
-完整业务页面的列表、详情和增删改默认使用领域四文件套路；局部短期结果才选择普通 thunk，不因只在一个页面出现就绕开已有领域模块。一个模块代表业务领域，不代表单一页面。入口页、详情和嵌套业务页可以复用同一领域 action / selector；纯视图通过 props 接收数据、loading 和事件，不偷偷发另一套请求。
+一个模块代表业务领域，不代表单一页面。涉及后端业务数据的列表、详情和增删改必须使用领域四文件，局部短期结果才选择普通 thunk。入口页、详情和嵌套业务页可以复用同一领域 action / selector；纯视图通过 props 接收数据、loading 和事件，不偷偷发另一套请求。
 
-## 文件分工与命名映射
+## 完整模块数据流与文件结构
+
+页面 dispatch 领域 action，异步 action 调用 API，通过 `@/utils/api` 的 request 发起请求。根 reducer 将各阶段 action 交给已注册的领域 reducer 更新状态，页面通过 useSelector 订阅 selector 的结果。列表命名依次为 `getArticleList → GET_ARTICLE_LIST → ARTICLE_GET_ARTICLE_LIST → getArticleListApi`。
 
 ```text
 src/containers/Article/
@@ -56,25 +60,9 @@ src/containers/Article/
 
 - 目录 PascalCase，文件沿用以上小写名称，全部业务源码为 JavaScript `.js`。先判断已有模块归属，再新增目录。
 
-| 操作       | 契约 operationId | Redux action 函数 | 常量标识符         | action type 实际值         | API 函数            |
-| ---------- | ---------------- | ----------------- | ------------------ | -------------------------- | ------------------- |
-| 列表       | listArticles     | getArticleList    | GET_ARTICLE_LIST   | ARTICLE_GET_ARTICLE_LIST   | getArticleListApi   |
-| 详情       | getArticle       | getArticleDetail  | GET_ARTICLE_DETAIL | ARTICLE_GET_ARTICLE_DETAIL | getArticleDetailApi |
-| 新增       | createArticle    | createArticle     | CREATE_ARTICLE     | ARTICLE_CREATE_ARTICLE     | createArticleApi    |
-| 更新       | updateArticle    | updateArticle     | UPDATE_ARTICLE     | ARTICLE_UPDATE_ARTICLE     | updateArticleApi    |
-| 删除       | deleteArticle    | deleteArticle     | DELETE_ARTICLE     | ARTICLE_DELETE_ARTICLE     | deleteArticleApi    |
-| 清空列表   | —                | clearArticleList  | CLEAR_ARTICLE_LIST | ARTICLE_CLEAR_ARTICLE_LIST | —                   |
-| 清空错误   | —                | clearError        | CLEAR_ERROR        | ARTICLE_CLEAR_ERROR        | —                   |
-| 重置提交   | —                | resetSubmit       | RESET_SUBMIT       | ARTICLE_RESET_SUBMIT       | —                   |
-| 初始化领域 | —                | initData          | INIT_DATA          | ARTICLE_INIT_DATA          | —                   |
-
-- 可以裁剪操作，已使用的操作必须保留完整命名。禁止缩写领域名或语义，如 `LIST`、`CLEAR`、`CREATE`、`EQUIPMENT_LIST`。前缀和常量重复领域名是有意设计。
-- 契约与 Redux 各按本层规则命名，保留 operationId，API 函数名为 Redux action 名加 `Api`。
-- 多词领域 `GasCylinder` 注册到 `gasCylinder`，前缀 `GAS_CYLINDER`。列表对应 `listGasCylinders → getGasCylinderList → GET_GAS_CYLINDER_LIST → GAS_CYLINDER_GET_GAS_CYLINDER_LIST → getGasCylinderListApi`。
-- 模块内相对导入。Article 和 /article 仅为示例，`managed` 域以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。`external` 域依据已有后端接口或文档适配请求、响应和错误处理，不套用示例协议。未经用户明确要求不得修改 `api-policy.json`。
-- `external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
-
 ## 四文件模板
+
+从[模板入口](templates/redux/README.md)选择一套。单一有效请求用 basic，同一列表槽可能并发或清理后需要忽略晚到响应时用 requestId。
 
 | 场景         | 请求                                       | 操作                                               | 状态                                               | 派生数据                                               |
 | ------------ | ------------------------------------------ | -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
@@ -114,11 +102,33 @@ API 只组织请求，不 Toast、不跳转、不修改 reducer。直接返回 r
 
 组合对象在 createSelector 的结果函数中构造，组件不重复拼分页字段，也不假设所有查询都用顶层 isFetching。不能用 `state.article || {}` 隐藏漏注册；按新模块初值保证数据类型。对同一状态反复调用 selector，应获得稳定的组合结果引用。
 
+## 文件分工与命名映射
+
+替换领域名时同时检查目录与函数中的 `Article`、注册键与根 selector 的 `article`、常量与类型前缀的 `ARTICLE`。按操作同步裁剪 API、action、reducer 分支与初值、selector 和相关导入，保留四文件。API、action、selector 优先具名导出，reducer 默认导出。普通异步使用 createActionAsync，分页用 createSelector 返回五个分页字段、isFetching 和 failed。
+
+| 操作       | 契约 operationId | Redux action 函数 | 常量标识符         | action type 实际值         | API 函数            |
+| ---------- | ---------------- | ----------------- | ------------------ | -------------------------- | ------------------- |
+| 列表       | listArticles     | getArticleList    | GET_ARTICLE_LIST   | ARTICLE_GET_ARTICLE_LIST   | getArticleListApi   |
+| 详情       | getArticle       | getArticleDetail  | GET_ARTICLE_DETAIL | ARTICLE_GET_ARTICLE_DETAIL | getArticleDetailApi |
+| 新增       | createArticle    | createArticle     | CREATE_ARTICLE     | ARTICLE_CREATE_ARTICLE     | createArticleApi    |
+| 更新       | updateArticle    | updateArticle     | UPDATE_ARTICLE     | ARTICLE_UPDATE_ARTICLE     | updateArticleApi    |
+| 删除       | deleteArticle    | deleteArticle     | DELETE_ARTICLE     | ARTICLE_DELETE_ARTICLE     | deleteArticleApi    |
+| 清空列表   | —                | clearArticleList  | CLEAR_ARTICLE_LIST | ARTICLE_CLEAR_ARTICLE_LIST | —                   |
+| 清空错误   | —                | clearError        | CLEAR_ERROR        | ARTICLE_CLEAR_ERROR        | —                   |
+| 重置提交   | —                | resetSubmit       | RESET_SUBMIT       | ARTICLE_RESET_SUBMIT       | —                   |
+| 初始化领域 | —                | initData          | INIT_DATA          | ARTICLE_INIT_DATA          | —                   |
+
+- 可以裁剪操作，已使用的操作必须保留完整命名。禁止缩写领域名或语义，如 `LIST`、`CLEAR`、`CREATE`、`EQUIPMENT_LIST`。前缀和常量重复领域名是有意设计。
+- 契约与 Redux 各按本层规则命名，保留 operationId，不直接照搬为 action 名，API 函数名为 Redux action 名加 `Api`。
+- 多词领域 `GasCylinder` 注册到 `gasCylinder`，前缀 `GAS_CYLINDER`。列表对应 `listGasCylinders → getGasCylinderList → GET_GAS_CYLINDER_LIST → GAS_CYLINDER_GET_GAS_CYLINDER_LIST → getGasCylinderListApi`。
+- 模块内相对导入。Article 和 /article 仅为示例，`managed` 域以 [OpenAPI](../contracts/openapi.yaml) 为准，按[契约维护](contract-development.md)同步规格与 Mock。`external` 域依据已有后端接口或文档适配请求、响应和错误处理，不套用示例协议。未经用户明确要求不得修改 `api-policy.json`。
+- `external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
+
 ## 工程接入顺序
 
-1. 先确认接口方法、路径、参数、响应数据与业务错误；在现有领域按需建立四文件。
-2. 在 `src/reducers.js` 导入 reducer 并注册 `article`，与 selector 的 `state.article` 一致；保留 auth / user 和 RESET_STATE 全树清理。
-3. 页面通过 actions 发起请求、通过 selectors 读状态；按 [页面接入规范](development.md#新增页面的接入步骤) 完成 containers 导出、路由和条件性的菜单，业务页面默认 needAuth:true。
+1. 先确认接口方法、路径、参数、响应数据与业务错误；扩展已有领域或为新领域建立四文件。
+2. 在 `src/reducers.js` 按[注册片段](templates/redux/integration/reducers.example.js)导入 reducer 并注册 `article`，与 selector 的 `state.article` 一致；保留 auth / user 和 RESET_STATE 全树清理。
+3. [页面示例](templates/redux/integration/index.js)通过 actions 发起请求、通过 selectors 读状态；按 [页面接入规范](development.md#新增页面的接入步骤) 完成 containers 导出、路由和条件性的菜单，业务页面默认 needAuth:true。
 4. 仅 `managed` 域缺后端时在 `vite/mock/` 下补该业务域的路由与 handler，登记到 `vite/mock/routes.mjs`；未知接口仍应 404。Gallery 本地示例不是这些接口的 Mock。
 5. 按任务测试状态机、交互与实际请求；不要因为四文件存在就声称功能已完成。
 
@@ -236,7 +246,7 @@ RHF 提交 handler 必须返回 / await 这段 Promise，按钮结合 isSubmitti
 
 优先复用已有领域的 action / selector，例如详情中的关联资源使用其领域请求，不复制 API 到每个嵌套目录。模块的 clearError 只对应自己的错误节点，不能将其他模块的错误清到错误位置。
 
-选项独立加载，后端失败不能伪装为“没有选项”。父级变化先清空不再适用的子级值，再请求子级选项；已提交搜索条件和编辑草稿不能共享同一个正在变化的父级状态。并行的搜索栏 / 编辑弹窗、两个实体 Tab 若需要不同选项，使用按 parentId / instanceKey 分槽的缓存，或各自局部状态；不要让同一个全局 options 数组交替覆盖。
+选项独立加载，后端失败不能伪装为“没有选项”。父级变化先清空不再适用的子级值，再请求子级选项；已提交搜索条件和编辑草稿不能共享同一个正在变化的父级状态。并行的搜索栏 / 编辑弹窗、两个实体 Tab 若需要不同选项，使用按 parentId / instanceKey 分槽的缓存；不要让同一个全局 options 数组交替覆盖。
 
 ## 普通 thunk 与多步操作
 
@@ -275,16 +285,16 @@ export const deleteArticleOnce = id => (dispatch, getState) => deleteArticleApi(
 
 ## AI 完成清单
 
-| 环节     | 核对                                                                                                                         |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 文件     | 领域正确，四文件按需创建，命名一致，UI 草稿没有无意义进入 Redux                                                              |
-| 接口     | 对照 `contracts/openapi.yaml` 核对方法、路径、参数顺序、0 / false / 空值及请求响应                                           |
-| 状态     | 初值完整，三个阶段结束 pending，列表 / 详情 / 提交互不混用，响应显式赋值                                                     |
-| 页面     | 注册 reducer / selector 对齐，路由与菜单按需接入，加载 / 失败 / 空 / 重试具备                                                |
-| 操作     | 处理 reject，成功反馈只处理一次，保存失败保留输入，删除后保留查询并修正页码                                                  |
-| 生命周期 | 进入 / 切换 / 关闭的清理范围明确，旧成功不触发跳转，并发时防过期响应                                                         |
-| 机检     | 运行 `npm run test:redux`，修复错误并核查警告                                                                                |
-| 验证     | 相关 reducer / selector / API 参数测试；重要流程 Playwright，缺后端时仅 `managed` 域补同协议 Mock，`external` 域说明验证缺口 |
+| 环节     | 核对                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 文件     | 领域正确，四文件齐全，命名一致，UI 草稿没有无意义进入 Redux                                                                    |
+| 接口     | `managed` 对照 `contracts/openapi.yaml`，`external` 对照已有后端接口资料，核对方法、路径、参数顺序、0 / false / 空值及请求响应 |
+| 状态     | 初值完整，三个阶段结束 pending，列表 / 详情 / 提交互不混用，响应显式赋值                                                       |
+| 页面     | 注册 reducer / selector 对齐，路由与菜单按需接入，加载 / 失败 / 空 / 重试具备                                                  |
+| 操作     | 处理 reject，成功反馈只处理一次，保存失败保留输入，删除后保留查询并修正页码                                                    |
+| 生命周期 | 进入 / 切换 / 关闭的清理范围明确，旧成功不触发跳转，并发时防过期响应                                                           |
+| 机检     | 运行 `npm run test:redux`，修复错误并核查警告                                                                                  |
+| 验证     | 相关 reducer / selector / API 参数测试；重要流程 Playwright，缺后端时仅 `managed` 域补同协议 Mock，`external` 域说明验证缺口   |
 
 测试沿用现有 Vitest 配置与 Vite 别名；当前 redux-act-reducer 解析到安装包的 src，不另建一套模块解析或增补无关工具依赖。
 
