@@ -39,7 +39,7 @@ description: 在现有 React JavaScript 脚手架中新增业务页面、接入�
 - 纯静态页和 Gallery 本地演示无需 Redux。表单草稿、弹窗、选中行等 UI 状态可留在组件内。上传、下载、临时签名等短期结果可用已有领域的普通 thunk 返回，无需单独入库。
 - `managed` 域同步维护 OpenAPI、业务规格、Mock 和相关测试。`external` 域沿用已有后端接口，Redux 数据层要求不变。
 - 按 [Redux 与异步接口开发](../../../docs/redux-development.md) 明确三阶段状态、Promise 包装、错误归属、保存后刷新及清理 / 并发边界。
-- Redux 命名按[跨层映射表](../../../docs/redux-development.md#文件分工与命名映射)，四文件模板见 [docs/templates/redux](../../../docs/templates/redux/)，交付前运行 `npm run test:redux`。
+- Redux 命名按[跨层映射表](../../../docs/redux-development.md#文件分工与命名映射)，四文件模板见 [模板入口](../../../docs/templates/redux/README.md)，交付前运行 `npm run test:redux`。
 - `managed` 域页面需要新增或修改接口时，先查看 `contracts/README.md` 中整份契约的状态。处于 `draft` 时，可随页面开发同步起草和调整 `contracts/openapi.yaml` 中的操作及 `contracts/modules/` 下的业务规格。起草前先读[契约默认规则](../../../docs/contract-defaults.md)，按业务对象或相关操作识别契约模式并写进 `contracts/modules/` 下的规格。命中默认时直接采用，写成具体规则，不列为未决问题。只有默认未覆盖或采用默认风险明显偏高时才列入未决问题。处于 `frozen` 时，先按[局部重入规则](../../../docs/contract-development.md#状态与编辑规则)列出影响范围并取得确认，只开放相关内容，其余保持冻结。页面开发不得自行解除冻结，也不得给单个操作标记状态。格式见[接口设计规范](../../../docs/api-conventions.md)与[契约维护](../../../docs/contract-development.md)。
 - `managed` 域已有接口优先复用已有契约，不为新页面另起路径或字段名。
 - `managed` 域接口形状变了就同步改契约和 Mock，页面请求、契约、Mock 三处必须一致。

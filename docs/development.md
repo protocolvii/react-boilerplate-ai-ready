@@ -66,7 +66,7 @@ Helmet 从 `react-helmet-async` 导入，config 从 `@/config` 导入。面包�
 
 ## Redux 模块：一套连贯的实现示例
 
-完整四文件模板、命名、状态分工及列表 / 详情 / 编辑 / 删除 / 上传流程统一维护在 [Redux 命名映射](redux-development.md#文件分工与命名映射)与[四文件模板](redux-development.md#四文件模板)。
+完整四文件模板、命名、状态分工及列表 / 详情 / 编辑 / 删除 / 上传流程统一维护在 [Redux 命名映射](redux-development.md#文件分工与命名映射)与[四文件模板](redux-development.md#四文件模板)。从[模板入口](templates/redux/README.md)选择版本，参考[页面接入](templates/redux/integration/index.js)和[注册片段](templates/redux/integration/reducers.example.js)。
 
 - 新增或修改涉及真实或 Mock 后端业务数据的列表、详情、增删改，即使只有一个页面使用，也必须在所属 Redux 领域维护 `api.js`、`actions.js`、`reducer.js`、`selectors.js` 四文件，在 `src/reducers.js` 注册 reducer，注册键与 selector 一致。已有领域直接扩展，不为每个页面或接口新建模块。
 - 业务请求统一由 `api.js` 调用项目 `request`。页面通过 dispatch 发起请求，通过 selector 读取服务端业务状态，纯视图可接收 props。禁止页面或其辅助文件直接请求业务接口、调用领域 API 或用组件局部状态替代领域服务端数据。
