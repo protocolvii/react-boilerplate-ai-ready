@@ -1,14 +1,17 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import { parsePolicy } from '../../scripts/api-policy.mjs';
 import { contract, operations } from '../contract/load-contract.mjs';
 import { evaluate, fields, moduleInfo, walk } from './ast.mjs';
 import { mapping, names, recognize } from './naming.mjs';
+import { backendOrigins, calls, checkContract, modulePath, requestInfo } from './requests.mjs';
 
 const files = ['api.js', 'actions.js', 'reducer.js', 'selectors.js'];
 const pagination = ['items', 'page', 'per_page', 'record_count', 'page_count'];
 const stages = ['REQUEST', 'SUCCESS', 'FAILURE'];
 const warnings = new Set(['E03', 'S04', 'U01', 'U02']);
 const exceptions = [
+  { path: 'src/utils/auth/index.js', rule: 'R03', owner: 'refreshAuth', names: ['refreshTokenApi'], reason: '令牌刷新期间避免递归鉴权' },
   { path: 'src/containers/Auth/actions.js', rule: 'U02', names: ['saveAuth', 'setLoginBackPath', 'submit', 'error', 'login', 'refreshAuthToken', 'logout', 'resetState', 'changePassword'], reason: '会话与鉴权操作不属于资源 CRUD' },
   { path: 'src/containers/Auth/api.js', rule: 'U02', names: ['loginApi', 'refreshTokenApi', 'logoutApi', 'changePasswordApi'], reason: '历史授权与密码接口' },
   { path: 'src/containers/User/actions.js', rule: 'U02', names: ['getMyInfo', 'setMainMenuCollapsed'], reason: '当前用户与菜单偏好不属于资源 CRUD' },
@@ -19,14 +22,98 @@ export function readDomain(dir) {
   return Object.fromEntries(files.filter(file => existsSync(join(dir, file))).map(file => [file, readFileSync(join(dir, file), 'utf8')]));
 }
 
-export function scan(root = 'src/containers') {
+function parseSource(file, source, diagnostics) {
+  try {
+    return moduleInfo(source);
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    diagnostics.push(`ERROR PARSE ${file}:${err.lineNumber}:${err.column} 实际 ${err.message}，期望 有效的 JavaScript`);
+  }
+}
+
+function* scripts(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* scripts(path);
+    else if (/\.jsx?$/.test(entry.name)) yield path;
+  }
+}
+
+function registrations(info, src, file) {
+  const registered = new Map();
+  if (!info) return registered;
+  for (const { entry, node, scope } of calls(info)) {
+    if (entry?.path !== 'redux' || entry.name !== 'combineReducers') continue;
+    const obj = fields(node.arguments[0], scope);
+    for (const [key, value] of obj?.keys ?? []) {
+      const reducer = info.imports.get(value.name);
+      if (reducer?.name === 'default' && !scope.has(value.name)) registered.set(key, modulePath(src, file, reducer.path));
+    }
+  }
+  return registered;
+}
+
+export function scan(root = 'src/containers', { ops = operations, spec = contract, policyPath = join(root, '../../api-policy.json'), reducersPath = join(root, '../reducers.js') } = {}) {
   const diagnostics = [];
+  const src = resolve(root, '..');
+  const policy = existsSync(policyPath) ? parsePolicy(readFileSync(policyPath, 'utf8')) : { domains: {}, defaultMode: 'managed' };
+  const parse = file => (existsSync(file) ? parseSource(file, readFileSync(file, 'utf8'), diagnostics) : undefined);
+  const registered = registrations(parse(reducersPath), src, reducersPath);
+  const origins = backendOrigins(parse(join(src, 'config.js')));
+  const auth = join(src, 'utils/auth/index.js');
+  function inspect(file, info, dir) {
+    if (!info) return false;
+    const local = dir && relative(dir, file);
+    const path = join('src', relative(src, file));
+    let evidence = false;
+    for (const call of calls(info)) {
+      const { entry, node, owner, native } = call;
+      const target = entry && modulePath(src, file, entry.path);
+      const report = (rule, actual, expected) => {
+        if (owner && exceptions.some(e => e.path === path && e.rule === rule && e.owner === owner && e.names.includes(native ? 'fetch' : entry?.name) && e.reason)) return;
+        const { line, column } = node.loc.start;
+        diagnostics.push(`ERROR ${rule} ${file}:${line}:${column + 1} 实际 ${actual}，期望 ${expected}`);
+      };
+      if (target && dirname(dirname(target)) === resolve(root) && basename(target) === 'api' && local !== 'actions.js' && local !== 'api.js') {
+        evidence = true;
+        report('R03', entry.name, '通过 dispatch 调用领域 action');
+        continue;
+      }
+      if (!dir) continue;
+      const project = entry?.name === 'request' && [join(src, 'utils/api'), join(src, 'utils/api/index')].includes(target);
+      if (!native && !project) continue;
+      const request = requestInfo(call, origins);
+      if (!request) continue;
+      evidence = true;
+      if (local !== 'api.js' || native) report(local === 'actions.js' ? 'R02' : 'R01', native ? 'fetch' : 'request', '在领域 api.js 中使用项目 request');
+      checkContract(request, basename(dir), ops, policy, report);
+    }
+    return evidence;
+  }
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const dir = join(root, entry.name);
-    const sources = readDomain(dir);
-    if (Object.keys(sources).length) diagnostics.push(...checkDomain(entry.name, sources, { dir }));
+    let evidence = false;
+    const modules = new Map();
+    const present = new Set();
+    for (const file of scripts(dir)) {
+      const info = parse(file);
+      if (inspect(file, info, dir)) evidence = true;
+      const local = relative(dir, file);
+      if (files.includes(local)) {
+        present.add(local);
+        if (info) modules.set(local, info);
+      }
+    }
+    if (evidence) {
+      const missing = files.filter(file => !present.has(file));
+      if (missing.length) diagnostics.push(`ERROR R04 ${dir}:1:1 实际缺少 ${missing.join(', ')}，期望领域四文件完整`);
+      const { key } = names(entry.name);
+      if (registered.get(key) !== resolve(dir, 'reducer')) diagnostics.push(`ERROR R05 ${reducersPath}:1:1 实际未正确注册 ${entry.name}，期望 combineReducers 的 ${key} 使用该领域默认 reducer`);
+    }
+    if (modules.size) checkModules(entry.name, modules, { dir, ops, spec }, diagnostics);
   }
+  inspect(auth, parse(auth));
   return diagnostics;
 }
 
@@ -232,23 +319,24 @@ function checkSelectors(file, domain, paged, report) {
 export function checkDomain(domain, sources, { dir = 'src/containers/' + domain, ops = operations, spec = contract } = {}) {
   const diagnostics = [];
   const modules = new Map();
+  for (const file of files) {
+    if (!(file in sources)) continue;
+    const info = parseSource(join(dir, file), sources[file], diagnostics);
+    if (info) modules.set(file, info);
+  }
+  checkModules(domain, modules, { dir, ops, spec }, diagnostics);
+  return diagnostics;
+}
+
+function checkModules(domain, modules, { dir, ops, spec }, diagnostics) {
   const rows = mapping(domain);
   const reporter = file => (rule, node, actual, expected) => {
     const path = join(dir, file);
-    if (exceptions.some(e => e.path === path && e.rule === rule && e.names.includes(actual))) return;
+    if (exceptions.some(e => e.path === join('src/containers', domain, file) && e.rule === rule && e.names.includes(actual))) return;
     const { line, column } = node?.loc?.start ?? { line: 1, column: 0 };
     const level = warnings.has(rule) ? 'WARN' : 'ERROR';
     diagnostics.push(`${level} ${rule} ${path}:${line}:${column + 1} 实际 ${actual}，期望 ${expected}`);
   };
-  for (const file of files) {
-    if (!(file in sources)) continue;
-    try {
-      modules.set(file, moduleInfo(sources[file]));
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      reporter(file)('PARSE', { loc: { start: { line: err.lineNumber, column: err.column - 1 } } }, err.message, '有效的 JavaScript');
-    }
-  }
   for (const [file, info] of modules) {
     const report = reporter(file);
     for (const node of info.uncertain) report('U01', node, node.type, '可解析的声明或导出');
@@ -277,5 +365,4 @@ export function checkDomain(domain, sources, { dir = 'src/containers/' + domain,
   if (!paged && (actions?.bindings.has(list.action) || api?.bindings.has(list.api) || modules.get('selectors.js')?.bindings.has('select' + domain + 'List')))
     reporter(actions ? 'actions.js' : api ? 'api.js' : 'selectors.js')('U01', actions?.bindings.get(list.action) ?? api?.bindings.get(list.api), '分页证据不足', '契约或 reducer 分页五字段');
   checkSelectors(modules.get('selectors.js'), domain, paged, reporter('selectors.js'));
-  return diagnostics;
 }
