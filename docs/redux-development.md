@@ -238,7 +238,7 @@ RHF 提交 handler 必须返回 / await 这段 Promise，按钮结合 isSubmitti
 ### 删除和行操作
 
 - 使用 ConfirmDialog；回调返回真实异步 Promise。失败继续 reject，不在 catch 中 resolve 假装完成；onConfirm 未成功不能提前移除行或关闭对话框。
-- 默认删除成功后按当前已提交条件刷新；删掉当前页最后一条且 page > 1 时先回上一页，避免留在无效空页。URL 驱动时变页交给 effect，同页刷新才显式请求，不两处重复请求。
+- 删除成功后按当前已提交条件刷新。用当前查询成功响应的 `page_count` 确定最后有效页，空集按第 1 页处理。当前页越界时，保留已提交的筛选条件和 `per_page`，替换 URL 页码，由 effect 重查；未越界则保留当前页。不要用删除前的 `items.length` 推断目标页，也不要让旧响应触发回退。
 - 行 ID / 弹窗目标通常属于页面局部状态；库默认 REQUEST 没有 id。若业务要同时执行多行操作，再按 id 独立管理状态，不用单一 deleting boolean 假装支持并发。
 - 当前 ConfirmDialog 失败时内置通用重试提示。配合 Redux 统一错误 Toast 时不要在回调 catch 中再 Toast；如果只需要对话框本地错误反馈，可使用下面的普通 thunk 分支，避免为一次确认维护全局错误通知。
 
