@@ -16,10 +16,12 @@
 | 100403 | UNAUTHORIZED | 未登录、凭证无效或会话失效 | 401 | AUTH | active |
 | 100404 | FORBIDDEN | 已登录但无访问权限 | 403 | AUTH | active |
 | 400001 | PARAM_REQUIRED | 必填参数缺失或为空 | 400 | VALIDATION | active |
-| 400002 | PARAM_INVALID | 参数值或类型无效 | 400 | VALIDATION | active |
-| 400003 | PARAM_OUT_OF_RANGE | 参数超出允许范围 | 400 | VALIDATION | active |
-| 400004 | PARAM_FORMAT_INVALID | 参数格式无效 | 400 | VALIDATION | active |
-| 400005 | PARAM_LENGTH_INVALID | 参数长度不符合要求 | 400 | VALIDATION | active |
-| 400006 | INVALID_JSON | JSON 解析失败 | 400 | VALIDATION | active |
-| 400007 | NOT_FOUND | 目标资源不存在（仅框架层） | 404 | RESOURCE | active |
-| 400008 | INTERNAL_ERROR | 未预期的内部错误 | 500 | INTERNAL | active |
+| 400002 | PARAM_INVALID | 参数类型错误 | 400 | VALIDATION | active |
+| 400003 | PARAM_OUT_OF_RANGE | 参数取值不合法（范围、枚举、常量、倍数、重复项） | 400 | VALIDATION | active |
+| 400004 | PARAM_FORMAT_INVALID | 参数格式错误 | 400 | VALIDATION | active |
+| 400005 | PARAM_LENGTH_INVALID | 参数长度或数量不符合要求（长度、元素数、属性数） | 400 | VALIDATION | active |
+| 400006 | INVALID_JSON | 请求体不是有效 JSON | 400 | VALIDATION | active |
+| 400007 | NOT_FOUND | 请求的资源或数据不存在 | 404 | RESOURCE | active |
+| 400008 | INTERNAL_ERROR | 服务端内部错误（不暴露堆栈与内部细节） | 500 | INTERNAL | active |
+| 400009 | PARAM_UNKNOWN | 存在未定义或禁止的参数 | 400 | VALIDATION | active |
+| 400010 | PARAM_STRUCTURE_INVALID | 参数结构或组合不符合要求 | 400 | VALIDATION | active |
