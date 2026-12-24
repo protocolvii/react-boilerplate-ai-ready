@@ -22,43 +22,55 @@ errors:
     status: active
   - errcode: 400002
     key: PARAM_INVALID
-    meaning: 参数值或类型无效
+    meaning: 参数类型错误
     http: 400
     category: VALIDATION
     status: active
   - errcode: 400003
     key: PARAM_OUT_OF_RANGE
-    meaning: 参数超出允许范围
+    meaning: 参数取值不合法（范围、枚举、常量、倍数、重复项）
     http: 400
     category: VALIDATION
     status: active
   - errcode: 400004
     key: PARAM_FORMAT_INVALID
-    meaning: 参数格式无效
+    meaning: 参数格式错误
     http: 400
     category: VALIDATION
     status: active
   - errcode: 400005
     key: PARAM_LENGTH_INVALID
-    meaning: 参数长度不符合要求
+    meaning: 参数长度或数量不符合要求（长度、元素数、属性数）
     http: 400
     category: VALIDATION
     status: active
   - errcode: 400006
     key: INVALID_JSON
-    meaning: JSON 解析失败
+    meaning: 请求体不是有效 JSON
     http: 400
     category: VALIDATION
     status: active
   - errcode: 400007
     key: NOT_FOUND
-    meaning: 目标资源不存在（仅框架层）
+    meaning: 请求的资源或数据不存在
     http: 404
     category: RESOURCE
     status: active
   - errcode: 400008
     key: INTERNAL_ERROR
-    meaning: 未预期的内部错误
+    meaning: 服务端内部错误（不暴露堆栈与内部细节）
     http: 500
     category: INTERNAL
+    status: active
+  - errcode: 400009
+    key: PARAM_UNKNOWN
+    meaning: 存在未定义或禁止的参数
+    http: 400
+    category: VALIDATION
+    status: active
+  - errcode: 400010
+    key: PARAM_STRUCTURE_INVALID
+    meaning: 参数结构或组合不符合要求
+    http: 400
+    category: VALIDATION
     status: active
