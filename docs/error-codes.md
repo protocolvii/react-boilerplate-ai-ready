@@ -25,3 +25,6 @@
 | 400008 | INTERNAL_ERROR | 服务端内部错误（不暴露堆栈与内部细节） | 500 | INTERNAL | active |
 | 400009 | PARAM_UNKNOWN | 存在未定义或禁止的参数 | 400 | VALIDATION | active |
 | 400010 | PARAM_STRUCTURE_INVALID | 参数结构或组合不符合要求 | 400 | VALIDATION | active |
+| 400011 | PAYLOAD_TOO_LARGE | 请求体超过大小限制 | 413 | VALIDATION | active |
+| 400012 | UNSUPPORTED_MEDIA_TYPE | 不支持的 Content-Type | 415 | VALIDATION | active |
+| 400013 | SERVICE_UNAVAILABLE | 依赖服务不可用，实例暂不能处理业务 | 503 | DEPENDENCY | active |
