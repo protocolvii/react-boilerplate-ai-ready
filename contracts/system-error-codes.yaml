@@ -74,3 +74,21 @@ errors:
     http: 400
     category: VALIDATION
     status: active
+  - errcode: 400011
+    key: PAYLOAD_TOO_LARGE
+    meaning: 请求体超过大小限制
+    http: 413
+    category: VALIDATION
+    status: active
+  - errcode: 400012
+    key: UNSUPPORTED_MEDIA_TYPE
+    meaning: 不支持的 Content-Type
+    http: 415
+    category: VALIDATION
+    status: active
+  - errcode: 400013
+    key: SERVICE_UNAVAILABLE
+    meaning: 依赖服务不可用，实例暂不能处理业务
+    http: 503
+    category: DEPENDENCY
+    status: active
