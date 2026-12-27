@@ -47,13 +47,12 @@ function* constraints(schema, resolveRef, ancestors = new Set()) {
   ancestors.delete(schema);
 }
 
-function declaredCodes(schema, resolveRef, legacy) {
+function declaredCodes(schema, resolveRef) {
   const parts = [...constraints(schema, resolveRef)];
   if (!parts.some(part => part.type === 'object')) throw new Error('响应必须限定 type: object');
   if (!parts.some(part => Array.isArray(part.required) && part.required.includes('errcode'))) throw new Error('required 缺少 errcode');
   const fields = parts.filter(part => Object.hasOwn(part.properties ?? {}, 'errcode'));
   if (!fields.length) throw new Error('缺少 properties.errcode');
-  if (legacy) return [];
 
   let allowed;
   function restrict(values) {
@@ -73,11 +72,10 @@ function declaredCodes(schema, resolveRef, legacy) {
 export function registrationErrors(entries, registered, { resolveResponse, resolveRef }) {
   const errors = [];
   for (const [id, { operation }] of entries) {
-    const legacy = operation['x-legacy'] === true;
     for (const [status, response] of Object.entries(operation.responses)) {
       if (!/^(?:[45](?:\d\d|XX)|default)$/i.test(status)) continue;
       const label = `contracts/openapi.yaml ${id} ${status}`;
-      if (!legacy && !/^[45]\d\d$/.test(status)) {
+      if (!/^[45]\d\d$/.test(status)) {
         errors.push(`${label} 请按具体 HTTP 状态分别声明错误响应`);
         continue;
       }
@@ -89,7 +87,7 @@ export function registrationErrors(entries, registered, { resolveResponse, resol
       for (const [type, media] of Object.entries(content)) {
         const path = `${label} ${type} body.errcode`;
         try {
-          for (const code of declaredCodes(media?.schema, resolveRef, legacy)) {
+          for (const code of declaredCodes(media?.schema, resolveRef)) {
             if (!registered.has(code)) errors.push(`${path} 实际 ${code} 未登记`);
             else if (registered.get(code) !== Number(status)) errors.push(`${path} 实际 ${code} 登记 HTTP 为 ${registered.get(code)}`);
           }

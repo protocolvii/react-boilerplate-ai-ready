@@ -5,7 +5,7 @@ export const test = base.extend({
   browserDiagnostics: [
     async ({ page, browser }, use, testInfo) => {
       const errors = [];
-      const sessions = new Set();
+      const sessions = new Map();
       const sessionReads = [];
       const logs = [];
       page.on('pageerror', error => {
@@ -19,12 +19,12 @@ export const test = base.extend({
       });
       page.on('response', response => {
         const url = new URL(response.url());
-        if (url.port === '3101' && url.pathname === '/api/authorizations' && response.request().method() === 'POST' && response.ok()) {
+        if (url.port === '3101' && url.pathname.startsWith('/api/authorizations') && ['POST', 'PUT'].includes(response.request().method()) && response.ok()) {
           sessionReads.push(
             response
               .json()
               .then(body => {
-                if (body.id) sessions.add(body.id);
+                if (body.id) sessions.set(body.id, body.access_token);
               })
               .catch(() => {})
           );
@@ -32,8 +32,8 @@ export const test = base.extend({
       });
       await use();
       await Promise.all(sessionReads);
-      for (const id of sessions) {
-        await page.request.delete(`/api/authorizations/${encodeURIComponent(id)}`).catch(error => logs.push({ type: 'cleanup', error: error.message }));
+      for (const [id, token] of sessions) {
+        await page.request.delete(`/api/authorizations/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` } }).catch(error => logs.push({ type: 'cleanup', error: error.message }));
       }
       await testInfo.attach('browser-log', { body: JSON.stringify({ browser: browser.version(), channel: process.env.E2E_BROWSER_CHANNEL || 'chromium', platform: process.platform, errors, logs }, null, 2), contentType: 'application/json' });
       expect(errors, '页面存在未捕获的 JavaScript 错误').toEqual([]);

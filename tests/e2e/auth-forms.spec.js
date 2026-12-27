@@ -57,8 +57,8 @@ test('修改密码使用统一必填、长度和一致性提示；服务端失�
   expect(buttonAfter.y).toBe(buttonBefore.y);
   await expect(page.getByRole('dialog', { name: '校验提示' })).toHaveCount(0);
   await old.fill('wrong-password');
-  await password.fill('123');
-  await expect(page.getByRole('alert').filter({ hasText: '新密码至少 6 位' })).toBeVisible();
+  await password.fill('x'.repeat(1025));
+  await expect(page.getByRole('alert').filter({ hasText: '最多 1024 个字符' })).toBeVisible();
   await password.fill('new-password');
   await repeat.fill('different-password');
   await page.getByRole('button', { name: '提交', exact: true }).click();
@@ -71,13 +71,17 @@ test('修改密码使用统一必填、长度和一致性提示；服务端失�
   await expect(password).toHaveValue('new-password');
   await noPageOverflow(page);
   // 浏览器局部接口桩验证成功重置，不修改共享 Mock 账号密码。
-  await page.route('**/api/user/password', route => route.fulfill({ json: { errcode: 0, errmsg: 'ok' } }));
+  await page.route('**/api/user/password', route => route.fulfill({ status: 204 }));
   await old.fill('admin123');
   await page.getByRole('button', { name: '提交', exact: true }).click();
   await expect(page.getByText('密码修改成功', { exact: true })).toBeVisible();
-  await expect(old).toHaveValue('');
-  await expect(password).toHaveValue('');
-  await expect(repeat).toHaveValue('');
+  await expect(page).toHaveURL('/login');
+  await expect(old).toHaveCount(0);
+  await expect(password).toHaveCount(0);
+  await expect(repeat).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
+  await page.goto('/change-password');
+  await expect(page).toHaveURL('/login');
 });
 
 test('分页错误使用浮层提示，控件保持同一行且不改变高度', async ({ page }, testInfo) => {
@@ -129,4 +133,29 @@ test('公共校验气泡可在组件库预览，支持深色、密度和屏幕�
   expect(popup.x + popup.width).toBeLessThanOrEqual(page.viewportSize().width);
   await noPageOverflow(page);
   await screenshot(page, testInfo, 'validation-popover-dark');
+});
+
+test('注销遇到 403 和 503 保留当前会话，重试成功后回到登录页', async ({ page }) => {
+  await login(page);
+  const session = await page.evaluate(() => localStorage.getItem('accessToken'));
+  expect(session).toBeTruthy();
+  const logout = async () => {
+    await page.locator('header').getByRole('button', { name: 'admin', exact: true }).click();
+    await page.getByRole('menuitem', { name: '退出登录', exact: true }).click();
+  };
+  for (const [status, errcode, errmsg] of [
+    [403, 100404, '无访问权限'],
+    [503, 400013, '服务暂不可用']
+  ]) {
+    await page.route('**/api/authorizations/*', route => route.fulfill({ status, json: { errcode, errmsg } }), { times: 1 });
+    await logout();
+    await expect(page.getByText(errmsg, { exact: true })).toBeVisible();
+    await expect(page).toHaveURL('/');
+    expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBe(session);
+  }
+  const response = page.waitForResponse(res => res.request().method() === 'DELETE' && res.url().includes('/api/authorizations/'));
+  await logout();
+  expect((await response).status()).toBe(204);
+  await expect(page).toHaveURL('/login');
+  expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
 });
