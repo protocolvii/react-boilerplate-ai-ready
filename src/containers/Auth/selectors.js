@@ -8,7 +8,7 @@ const selectTokenId = createSelector(selectAuth, authState => authState.tokenId)
 
 const selectRefreshToken = createSelector(selectAuth, authState => authState.refreshToken);
 
-const selectExpiresIn = createSelector(selectAuth, authState => authState.expiresIn);
+export const selectExpiresIn = createSelector(selectAuth, authState => authState.expiresIn);
 
 const selectReceivedAt = createSelector(selectAuth, authState => authState.receivedAt);
 

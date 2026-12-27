@@ -10,7 +10,7 @@
 - 基础字段：`src/components/ui/field.jsx` 的 Field、FieldLabel、FieldDescription、FieldError、FieldGroup；直接从文件导入，不另建错误展示框架。
 - 日期：项目 DatePicker（Calendar + Popover），使用本地日期 `YYYY-MM-DD` 字符串。
 - 完整示例：`src/containers/DesignPlayground/gallery/previews/FormExample/`，包含 `index.js`、`schema.js`、`mock.js`。
-- 登录与修改密码已接入 RHF + Zod，校验规则位于 `src/containers/Auth/schema.js`；保留原有 Redux、请求与 Sonner 结果反馈，不再使用原生校验气泡。密码不 trim，登录不增加新密码的长度要求。
+- 登录与修改密码已接入 RHF + Zod，校验规则位于 `src/containers/Auth/schema.js`；保留原有 Redux、请求与 Sonner 结果反馈，不再使用原生校验气泡。用户名 1–100 个字符，所有密码字段 1–1024 个字符。均按 Unicode 码点计数，保留大小写及空白。
 - 本地访问：`npm run dev:mock` 后打开 `/design-playground?view=components`，搜索 Form，在“表单组合”中体验回填、重置、禁用、提交结果及主题配置。示例本地异步函数不连接 API，也不是新的 Mock 子系统。
 
 ## RHF 初始化与控件接入

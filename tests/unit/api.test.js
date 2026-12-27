@@ -13,7 +13,7 @@ describe('请求处理', () => {
   const options = { endpoint: '/items/1' };
 
   it('200 时原样返回带业务数据的响应', async () => {
-    const res = { status: 200, body: { errcode: 0, errmsg: 'ok', data: { id: 1 } } };
+    const res = { status: 200, body: { id: 1 } };
     hrequest.mockResolvedValueOnce(res);
     await expect(request(options)).resolves.toBe(res);
   });
@@ -25,10 +25,10 @@ describe('请求处理', () => {
     expect(res.body).toBeNull();
   });
 
-  it('登出这类不鉴权的 DELETE 收到 204 时同样正常返回', async () => {
+  it('鉴权的 DELETE 收到 204 时同样正常返回', async () => {
     const res = { status: 204, body: null };
     hrequest.mockResolvedValueOnce(res);
-    await expect(request({ endpoint: '/authorizations/abc', method: 'DELETE', needAuth: false })).resolves.toBe(res);
+    await expect(request({ endpoint: '/authorizations/abc', method: 'DELETE' })).resolves.toBe(res);
   });
 
   it.each([null, undefined])('200 时允许响应体为 %s', async body => {
@@ -54,8 +54,8 @@ describe('请求处理', () => {
   it.each([
     { errcode: 1, errmsg: 'ok' },
     { errcode: 0, errmsg: '操作失败' }
-  ])('200 时仍按业务错误码或错误信息拒绝请求 %o', async body => {
+  ])('200 时不解释同名业务字段 %o', async body => {
     hrequest.mockResolvedValueOnce({ status: 200, body });
-    await expect(request(options)).rejects.toMatchObject(body);
+    await expect(request(options)).resolves.toMatchObject({ body });
   });
 });

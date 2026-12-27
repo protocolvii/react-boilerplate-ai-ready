@@ -6,7 +6,9 @@
 
 整份契约当前为草稿（draft）。以下起草、登记与生成步骤仅适用于 `managed` 域，由前端在开发页面时同步起草。
 请求与响应结构以 `openapi.yaml` 为准，业务规则放在 `modules/`。
-历史接口的错误体只含 `errcode` 和 `errmsg`，400 对应 400，401 对应 100403。
+[来源声明](CONTRACT.yaml)保持 `origin`，版本与 OpenAPI 一致。登录和刷新直接返回会话，当前用户直接返回用户对象，注销和改密返回 204 空体。错误体仅含 `errcode`、`errmsg`，各操作按 HTTP 状态限定错误码。详见[会话规则](modules/auth.md)和[请求示例](examples/auth.md)。
+
+当前同步范围为 login、refresh、logout、current、changePassword。下游全量路由检查还要求 ready，健康检查未收录在这五个操作中。
 
 ## 错误码目录约定
 

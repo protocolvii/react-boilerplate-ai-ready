@@ -32,6 +32,7 @@ const user = createReducer(
             draft.isFetching = false;
             draft.id = action.res.body.id;
             draft.uuid = action.res.body.uuid;
+            draft.mobile = action.res.body.mobile;
             draft.last_login_time = action.res.body.last_login_time;
             draft.last_login_ip = action.res.body.last_login_ip;
             draft.user_type = action.res.body.user_type;

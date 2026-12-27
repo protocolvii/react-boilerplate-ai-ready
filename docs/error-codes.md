@@ -4,7 +4,13 @@
 
 ## 项目级
 
-当前没有项目级错误码。
+<!-- prettier-ignore -->
+| errcode | key | 含义 | HTTP | category | 触发条件 | status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100301 | PASSWORD_MISMATCH | 新密码和确认密码不一致 | 400 | AUTH | — | active |
+| 100400 | INVALID_LOGIN | 账号或密码不正确 | 400 | AUTH | — | active |
+| 100401 | DISABLED | 账号已禁用 | 403 | AUTH | — | active |
+| 100407 | OLD_PASSWORD | 原密码错误 | 400 | AUTH | — | active |
 
 ## 系统级（本项目可能使用）
 

@@ -68,9 +68,9 @@ test('公共基类提供 required 和整数类型，allOf 通过引用限定 enu
   assert.deepEqual(check(response(schema)), []);
 });
 
-test('仅显式历史操作可省略错误码限定和登记，仍检查响应形状', () => {
-  assert.deepEqual(check(response(body(wide)), 400, true), []);
-  assert.deepEqual(check(response(body({ const: 400 })), 400, true), []);
+test('历史标记不能绕过限定、登记和响应形状检查', () => {
+  assert.match(check(response(body(wide)), 400, true)[0], /const\/enum/);
+  assert.match(check(response(body({ const: 400 })), 400, true)[0], /未登记/);
   assert.match(check(response(body(wide)), 400, 'true')[0], /const\/enum/);
   assert.match(check({}, 400, true)[0], /content/);
   assert.match(check(response({ ...body(wide), required: [] }), 400, true)[0], /required/);

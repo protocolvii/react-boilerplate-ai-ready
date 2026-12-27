@@ -1,20 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { getOrRefreshToken } from '../../utils/auth';
-import { selectToken, selectExp, selectTokenId, selectRefreshToken, selectRefreshing, selectRefreshErr, selectLastRefreshAt } from '../Auth/selectors';
-
+import { useDispatch, useStore } from 'react-redux';
+import { getToken } from '../../utils/auth';
+import { getErrorMessage } from '../../utils/error';
+import { Button } from '../../components/ui/button';
 const PrivateRoute = ({ route }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const token = useSelector(selectToken);
-  const expires = useSelector(selectExp);
-  const tokenId = useSelector(selectTokenId);
-  const refreshToken = useSelector(selectRefreshToken);
-  const refreshing = useSelector(selectRefreshing);
-  const refreshErr = useSelector(selectRefreshErr);
-  const lastRefreshAt = useSelector(selectLastRefreshAt);
+  const store = useStore();
+  const [failure, setFailure] = useState('');
+  const [attempt, retry] = useState(0);
   const [auth, setAuth] = useState(false);
 
   useEffect(() => {
@@ -22,20 +18,28 @@ const PrivateRoute = ({ route }) => {
 
     const checkAuth = async () => {
       try {
-        await getOrRefreshToken(dispatch, { token, expires, tokenId, refreshToken, refreshing, refreshErr, lastRefreshAt }, { isFresh: false });
-        if (active) setAuth(true);
+        await getToken(dispatch, store.getState);
+        if (active) {
+          setFailure('');
+          setAuth(true);
+        }
       } catch (e) {
-        if (active) navigate('/login', { replace: true, state: { from: location } });
+        if (!active) return;
+        if (e.status === 401) navigate('/login', { replace: true, state: { from: location } });
+        else setFailure(getErrorMessage(e));
       }
     };
-
     checkAuth();
-
     return () => {
       active = false;
     };
-  }, [dispatch, token, expires, tokenId, refreshToken, refreshing, refreshErr, lastRefreshAt, navigate, location]);
-
+  }, [dispatch, store, navigate, location, attempt]);
+  if (failure)
+    return (
+      <div role="alert">
+        {failure} <Button onClick={() => retry(attempt + 1)}>重试</Button>
+      </div>
+    );
   if (!auth) return null;
 
   const Component = route.component;

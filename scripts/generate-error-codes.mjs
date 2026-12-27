@@ -1,9 +1,11 @@
+import { projectCodes } from './project-codes.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { load } from 'js-yaml';
 
 function readCodes(name) {
   const file = new URL(`../contracts/${name}.yaml`, import.meta.url);
-  return load(readFileSync(file, 'utf8')).errors.sort((a, b) => a.errcode - b.errcode);
+  const data = load(readFileSync(file, 'utf8'));
+  return (name === 'error-codes' ? projectCodes(data) : data.errors).sort((a, b) => a.errcode - b.errcode);
 }
 
 function row(values) {

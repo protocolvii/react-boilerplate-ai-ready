@@ -1,5 +1,6 @@
+import { projectCodes } from '../../scripts/project-codes.mjs';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -50,7 +51,8 @@ test('契约与模拟路由双向覆盖，方法和路径一致', () => {
 });
 
 test('通过实际请求校验鉴权和用户接口的成功与错误响应', async t => {
-  const middleware = createMockMiddleware();
+  const state = { sessions: new Map(), password: 'admin123' };
+  const middleware = createMockMiddleware(state);
   const server = createServer((req, res) => middleware(req, res, () => res.writeHead(404).end()));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -58,9 +60,9 @@ test('通过实际请求校验鉴权和用户接口的成功与错误响应', as
   const base = `http://127.0.0.1:${server.address().port}${contract.servers[0].url}`;
   async function request(operationId, expected, { id, token, body } = {}) {
     const { method, path } = operations.get(operationId);
-    const res = await fetch(base + path.replace('{id}', id), {
+    const res = await fetch(base + path.replace('{auth_uuid}', id), {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body)
     });
     const data = res.status === 204 ? undefined : await res.json();
@@ -69,25 +71,34 @@ test('通过实际请求校验鉴权和用户接口的成功与错误响应', as
     return data;
   }
 
-  const hash = value => createHash('md5').update(value).digest('hex');
-  const password = hash('admin123');
-  const next = hash('newpass123');
-  await request('createAuthorization', 400, { body: { username: 'admin', password: next } });
-  const auth = await request('createAuthorization', 200, { body: { username: 'admin', password } });
-  await request('refreshAuthorization', 401, { id: auth.id, token: 'invalid' });
-  const session = await request('refreshAuthorization', 200, { id: auth.id, token: auth.refresh_token });
+  const password = 'admin123';
+  const next = ' New Pass ';
+  await request('login', 400, { body: { username: 'admin', password: next } });
+  const auth = await request('login', 200, { body: { username: 'admin', password } });
+  await request('refresh', 401, { id: auth.id, token: 'invalid' });
+  const session = await request('refresh', 200, { id: auth.id, token: auth.refresh_token });
   const token = session.access_token;
-  await request('getCurrentUser', 200, { token });
+  state.forbidden = true;
+  await request('current', 403, { token });
+  state.forbidden = false;
+  state.unavailable = true;
+  await request('current', 503, { token });
+  state.unavailable = false;
+  await request('current', 200, { token });
   const body = { old_password: password, new_password: next, confirm_password: next };
   await request('changePassword', 401, { body });
-  await request('changePassword', 400, { token, body: { ...body, old_password: next } });
-  await request('changePassword', 200, { token, body });
-  await request('deleteAuthorization', 200, { id: session.id });
-  await request('getCurrentUser', 401, { token });
+  assert.equal((await request('changePassword', 400, { token, body: { ...body, old_password: next } })).errcode, 100407);
+  assert.equal((await request('changePassword', 400, { token, body: { ...body, confirm_password: password } })).errcode, 100301);
+  await request('changePassword', 204, { token, body });
+  await request('current', 401, { token });
+  const fresh = await request('login', 200, { body: { username: 'admin', password: next } });
+  await request('logout', 204, { id: fresh.id, token: fresh.access_token });
+  await request('current', 401, { token: fresh.access_token });
 });
 
 function readCodes(file) {
-  return load(readFileSync(new URL(`../../contracts/${file}`, import.meta.url), 'utf8')).errors;
+  const data = load(readFileSync(new URL(`../../contracts/${file}`, import.meta.url), 'utf8'));
+  return file === 'error-codes.yaml' ? projectCodes(data) : data.errors;
 }
 
 test('项目登记表合法，错误响应符合登记的 HTTP 状态', () => {
@@ -101,14 +112,14 @@ function errorResponse(errcode) {
   return { content: { 'application/json': { schema } } };
 }
 
-test('按操作、状态汇总未登记的 const 和 enum，仅豁免显式历史操作', () => {
+test('按操作、状态汇总未登记的 const 和 enum，包括带历史标记的操作', () => {
   const responses = { 200: errorResponse({ const: 0 }), 400: errorResponse({ enum: [400001, 100999] }), 409: errorResponse({ const: 100998 }) };
   const entries = [
     ['example', { operation: { responses } }],
     ['legacy', { operation: { responses, 'x-legacy': true } }]
   ];
   const errors = registrationErrors(entries, new Map([[400001, 400]]), { resolveRef, resolveResponse });
-  assert.equal(errors.length, 2);
+  assert.equal(errors.length, 4);
   assert.match(errors[0], /example 400 .*100999/);
   assert.match(errors[1], /example 409 .*100998/);
 });
@@ -121,5 +132,5 @@ test('响应必须符合当前状态的允许集合，历史操作也不例外',
   t.after(() => operations.delete(id));
   assertApiResponse(id, 409, { errcode: 400009 });
   assert.throws(() => assertApiResponse(id, 409, { errcode: 100002 }), /exampleConflict 409\nbody.errcode 实际 100002 不被允许，期望 \[400009\]/);
-  assert.throws(() => assertApiResponse('createAuthorization', 400, { errcode: 100002, errmsg: '失败' }), /createAuthorization 400\nbody.errcode 实际 100002 不被允许，期望 \[400\]/);
+  assert.throws(() => assertApiResponse('login', 400, { errcode: 100002, errmsg: '失败' }), /login 400\nbody.errcode 实际 100002 不被允许，期望 \[400001,.*100400\]/);
 });

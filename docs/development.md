@@ -91,7 +91,7 @@ Helmet 从 `react-helmet-async` 导入，config 从 `@/config` 导入。面包�
 
 先读 [api-policy.json](../api-policy.json)，按[接口维护模式](contract-development.md#接口维护模式)确认业务域。未经用户明确要求不得修改 `api-policy.json`。`external` 域以已有后端接口为依据，本仓库不主动新增、修改或删除该域的契约、业务规格、错误码登记和 Vite Mock。已有资产可以保留，迁移和清理由用户另定。接口资料不足或后端不可用时说明缺口，不自行设计协议或新增 Vite Mock。可用本地测试数据做组件测试，模拟结果不能作为真实联调结论。
 
-request 注入鉴权凭据并返回完整响应。`managed` 域业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据（`res.body`），更新、删除返回 204，无响应体。现有鉴权接口沿用历史协议，仅 `managed` 域录入契约时标注 `x-legacy: true`。`managed` 域契约与 Mock 形状以 `contracts/openapi.yaml` 为准，详见[契约维护](contract-development.md)。
+request 注入鉴权凭据并返回完整响应。`managed` 域业务成功按契约声明的 HTTP 状态码判断，响应体直接是数据（`res.body`），更新、删除返回 204，无响应体。登录、刷新直接返回会话。注销和修改密码成功后清理本地会话并跳转登录页。`managed` 域契约与 Mock 形状以 `contracts/openapi.yaml` 为准，详见[契约维护](contract-development.md)。
 
 `dispatch(createActionAsync生成的action(...))` 返回 Promise，成功值为包含 request / success 的 action 对象，**不是直接返回 res 或 res.body**；失败会 reject action 对象。页面通过 selector 读取结果，reducer 从 action.err 提取错误。
 
@@ -270,7 +270,7 @@ SVG、图片、字体通过 Vite 原生导入或 CSS url() 使用；SVG 默认�
 
 ## 无后端联调
 
-使用 `npm run dev:mock` 启动本地模拟 API，默认端口为开发端口加 1，账号 admin / admin123。模拟登录、用户信息、token 刷新、修改密码和退出；修改密码和会话只存在于进程内存；Vite 内部重载时保留，停止并重新启动进程后重置。无需修改 PrivateRoute、鉴权或业务 API 调用。
+使用 `npm run dev:mock` 启动本地模拟 API，默认端口为开发端口加 1，账号 admin / admin123。模拟登录、用户信息、token 刷新、修改密码和退出；修改密码和会话只存在于进程内存；Vite 内部重载时保留，停止并重新启动进程后重置。切换真实接口时配置 `src/config.js` 的 `dev.proxyTarget` 并运行 `npm run dev`，代理会去掉 `/api` 前缀。
 
 仅 `managed` 域新增或修改 Vite Mock。`external` 域缺少后端时使用本地测试数据并说明验证缺口。
 

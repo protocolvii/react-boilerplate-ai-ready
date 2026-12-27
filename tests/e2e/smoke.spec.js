@@ -27,7 +27,7 @@ test('Mock 登录失败显示具体错误，保留输入', async ({ page }) => {
   await page.getByLabel('用户名', { exact: true }).fill('admin');
   await page.getByLabel('密码', { exact: true }).fill('wrong-password');
   await page.getByRole('button', { name: '登录', exact: true }).click();
-  await expect(page.getByText('用户名或密码错误', { exact: true })).toBeVisible();
+  await expect(page.getByText('账号或密码不正确', { exact: true })).toBeVisible();
   await expect(page.getByLabel('用户名', { exact: true })).toHaveValue('admin');
   await expect(page).toHaveURL('/login');
 });

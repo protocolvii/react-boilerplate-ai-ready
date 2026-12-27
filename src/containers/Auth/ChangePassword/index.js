@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { changePasswordSchema } from '../schema';
 import { clearError, changePassword } from '../actions';
-import { selectError, selectSubmitting, selectOptSuccess } from '../selectors';
+import { selectError, selectSubmitting } from '../selectors';
 import { MainHeader, MainMenu, PageHeader, PageContent, FormBox, MainPage, PageSection } from '../../../components';
 import config from '../../../config';
 import styles from './styles.css';
@@ -21,7 +21,7 @@ const ChangePassword = () => {
   const dispatch = useDispatch();
   const err = useSelector(selectError);
   const submitting = useSelector(selectSubmitting);
-  const optSuccess = useSelector(selectOptSuccess);
+
   useEffect(() => {
     dispatch(clearError());
   }, [dispatch]);
@@ -31,16 +31,12 @@ const ChangePassword = () => {
       dispatch(clearError());
     }
   }, [dispatch, err]);
-  useEffect(() => {
-    if (optSuccess) {
-      toast.success('密码修改成功');
-      reset();
-      dispatch(clearError());
-    }
-  }, [dispatch, optSuccess, reset]);
   const save = async values => {
     try {
       await dispatch(changePassword(values.oldpassword, values.password, values.repassword));
+      reset();
+      toast.success('密码修改成功');
+      dispatch(clearError());
     } catch {
       /* reducer 和错误 effect 负责反馈 */
     }
@@ -97,7 +93,7 @@ const ChangePassword = () => {
                         aria-required="true"
                         aria-invalid={!!errors.password}
                         aria-describedby={errors.password ? 'new-password-error' : undefined}
-                        placeholder="6～20 位密码"
+                        placeholder="请输入新密码"
                       />
                       <div className="min-h-4">
                         <FieldError id="new-password-error" className="text-xs leading-4">

@@ -1,19 +1,25 @@
+import { Readable } from 'node:stream';
+import { authRoutes } from '../../../vite/mock/auth.mjs';
 import { test, expect } from '../fixtures.js';
 import { login } from '../helpers.js';
 import { createConfig } from '../../../src/config.js';
 
 // 仅用于生产浏览器测试的接口桩，不修改构建产物，不连接正式后端。
 async function backendStub(page) {
+  const state = { sessions: new Map(), password: 'admin123' };
   const api = createConfig('prod').apiUrl;
   await page.route(`${api}/**`, async route => {
     const request = route.request();
     const path = request.url().slice(api.length);
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (path === '/authorizations' && request.method() === 'POST') {
-      return route.fulfill({ json: { errcode: 0, errmsg: 'ok', id: 'production-test', access_token: 'test-only-access', refresh_token: 'test-only-refresh', expires_in: 7200 }, headers });
+    const operation = authRoutes.find(item => item.path === path && item.method === request.method());
+    if (operation && ['login', 'current'].includes(operation.operationId)) {
+      const req = Readable.from(request.postDataBuffer() ? [request.postDataBuffer()] : []);
+      req.headers = await request.allHeaders();
+      const { status, body } = await operation.handler({ req, state, params: {} });
+      return route.fulfill({ status, json: body, headers });
     }
-    if (path === '/user' && request.method() === 'GET') return route.fulfill({ json: { errcode: 0, errmsg: 'ok', id: 1, username: 'admin' }, headers });
     return route.fulfill({ status: 404, json: { errcode: 404, errmsg: 'unconfigured test endpoint' }, headers });
   });
 }
@@ -34,6 +40,7 @@ test('生产构建无 Playground、设计写入接口和 Mock API', async ({ pag
 test('生产首页与修改密码路由正常，登录后仍无设计入口', async ({ page }) => {
   await backendStub(page);
   await login(page, { heading: '首页' });
+  await expect(page.locator('header').getByRole('button', { name: 'admin', exact: true })).toBeVisible();
   await expect(page.locator('header [data-slot="app-logo"]')).toBeVisible();
   expect(await page.evaluate(async () => (await fetch(document.querySelector('link[rel="icon"]').href)).ok)).toBe(true);
   await expect(page.locator('header').getByRole('link', { name: '设计系统', exact: true })).toHaveCount(0);

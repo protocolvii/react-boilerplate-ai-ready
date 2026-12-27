@@ -1,186 +1,437 @@
 openapi: 3.1.1
 info:
-  title: 鉴权与用户接口
+  title: 员工会话
   version: 0.1.0
-servers:
-  - url: /api
 paths:
   /authorizations:
     post:
-      tags: [鉴权]
-      operationId: createAuthorization
-      x-legacy: true
+      operationId: login
+      security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Login' }
+            schema:
+              $ref: '#/components/schemas/Login'
       responses:
         '200':
-          description: 登录成功
+          description: 成功
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Authorization' }
+              schema:
+                $ref: '#/components/schemas/Session'
         '400':
-          description: 请求体有误或用户名、密码错误
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/BadRequest' }
-  /authorizations/{id}:
+          $ref: '#/components/responses/Error400login'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403login'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      tags:
+        - 鉴权
+  /authorizations/{auth_uuid}:
     parameters:
-      - name: id
+      - name: auth_uuid
         in: path
         required: true
-        schema: { $ref: '#/components/schemas/SessionId' }
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[a-fA-F0-9-]{36}$
     put:
-      tags: [鉴权]
-      operationId: refreshAuthorization
-      x-legacy: true
+      operationId: refresh
       security:
-        - refreshToken: []
+        - bearer:
+            - ROLE_REFRESH_TOKEN
       responses:
         '200':
-          description: 刷新成功
+          description: 成功
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Authorization' }
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/Error400'
         '401':
-          description: 会话或刷新令牌无效
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Unauthorized' }
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      tags:
+        - 鉴权
     delete:
-      tags: [鉴权]
-      operationId: deleteAuthorization
-      x-legacy: true
+      operationId: logout
+      security:
+        - bearer:
+            - ROLE_MEMBER
       responses:
-        '200':
-          description: 注销成功
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Success' }
+        '204':
+          description: 成功
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      tags:
+        - 鉴权
   /user:
     get:
-      tags: [用户]
-      operationId: getCurrentUser
-      x-legacy: true
+      operationId: current
       security:
-        - accessToken: []
+        - bearer:
+            - ROLE_MEMBER
       responses:
         '200':
-          description: 当前用户信息
+          description: 成功
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CurrentUser' }
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error400'
         '401':
-          description: 未登录或登录已过期
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Unauthorized' }
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      tags:
+        - 用户
   /user/password:
     put:
-      tags: [用户]
       operationId: changePassword
-      x-legacy: true
       security:
-        - accessToken: []
+        - bearer:
+            - ROLE_MEMBER
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PasswordChange' }
+            schema:
+              $ref: '#/components/schemas/Change'
       responses:
-        '200':
-          description: 密码修改成功
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Success' }
+        '204':
+          description: 成功
         '400':
-          description: 请求体有误或密码校验失败
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/BadRequest' }
+          $ref: '#/components/responses/Error400changePassword'
         '401':
-          description: 未登录或登录已过期
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Unauthorized' }
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      tags:
+        - 用户
 components:
   securitySchemes:
-    accessToken:
+    bearer:
       type: http
       scheme: bearer
-      description: 使用访问令牌
-    refreshToken:
-      type: http
-      scheme: bearer
-      description: 使用刷新令牌
   schemas:
-    SessionId:
-      type: string
-      format: uuid
-    PasswordDigest:
-      type: string
-      pattern: '^[a-f0-9]{32}$'
     Login:
       type: object
+      required:
+        - username
+        - password
       additionalProperties: false
-      required: [username, password]
       properties:
-        username: { type: string }
-        password: { $ref: '#/components/schemas/PasswordDigest' }
-    PasswordChange:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    Change:
       type: object
+      required:
+        - old_password
+        - new_password
+        - confirm_password
       additionalProperties: false
-      required: [old_password, new_password, confirm_password]
       properties:
-        old_password: { $ref: '#/components/schemas/PasswordDigest' }
-        new_password: { $ref: '#/components/schemas/PasswordDigest' }
-        confirm_password: { $ref: '#/components/schemas/PasswordDigest' }
-    Authorization:
+        old_password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        new_password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        confirm_password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    Session:
       type: object
+      required:
+        - id
+        - access_token
+        - refresh_token
+        - expires_in
+        - created_at
+        - updated_at
       additionalProperties: false
-      required: [errcode, errmsg, id, access_token, refresh_token, expires_in, created_at, updated_at]
       properties:
-        errcode: { type: integer, const: 0 }
-        errmsg: { type: string, const: ok }
-        id: { $ref: '#/components/schemas/SessionId' }
-        access_token: { type: string, format: uuid }
-        refresh_token: { type: string, format: uuid }
-        expires_in: { type: integer, const: 7200 }
-        created_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time }
-    CurrentUser:
+        id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    User:
       type: object
+      required:
+        - id
+        - username
+        - uuid
+        - mobile
+        - last_login_time
+        - last_login_ip
+        - user_type
       additionalProperties: false
-      required: [errcode, errmsg, id, uuid, username, user_type, last_login_time, last_login_ip]
       properties:
-        errcode: { type: integer, const: 0 }
-        errmsg: { type: string, const: ok }
-        id: { type: integer }
-        uuid: { type: string }
-        username: { type: string }
-        user_type: { type: string }
-        last_login_time: { type: string, format: date-time }
-        last_login_ip: { type: string, format: ipv4 }
-    Success:
-      type: object
-      additionalProperties: false
-      required: [errcode, errmsg]
-      properties:
-        errcode: { type: integer, const: 0 }
-        errmsg: { type: string, const: ok }
-    BadRequest:
-      type: object
-      additionalProperties: false
-      required: [errcode, errmsg]
-      properties:
-        errcode: { type: integer, const: 400 }
-        errmsg: { type: string }
-    Unauthorized:
-      type: object
-      additionalProperties: false
-      required: [errcode, errmsg]
-      properties:
-        errcode: { type: integer, const: 100403 }
-        errmsg: { type: string }
+        id:
+          type: integer
+        username:
+          type: string
+        uuid:
+          type: string
+          format: uuid
+        mobile:
+          type:
+            - string
+            - 'null'
+        last_login_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_login_ip:
+          type:
+            - string
+            - 'null'
+        user_type:
+          type: integer
+          description: 0 普通员工，10 管理员
+  responses:
+    Error400login:
+      description: 请求失败 400
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                enum:
+                  - 400001
+                  - 400002
+                  - 400003
+                  - 400004
+                  - 400005
+                  - 400006
+                  - 400009
+                  - 400010
+                  - 100400
+              errmsg:
+                type: string
+    Error403login:
+      description: 请求失败 403
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 100401
+              errmsg:
+                type: string
+    Error413:
+      description: 请求失败 413
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 400011
+              errmsg:
+                type: string
+    Error415:
+      description: 请求失败 415
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 400012
+              errmsg:
+                type: string
+    Error500:
+      description: 请求失败 500
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 400008
+              errmsg:
+                type: string
+    Error503:
+      description: 请求失败 503
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 400013
+              errmsg:
+                type: string
+    Error400:
+      description: 请求失败 400
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                enum:
+                  - 400001
+                  - 400002
+                  - 400003
+                  - 400004
+                  - 400005
+                  - 400006
+                  - 400009
+                  - 400010
+              errmsg:
+                type: string
+    Error401:
+      description: 请求失败 401
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 100403
+              errmsg:
+                type: string
+    Error403:
+      description: 请求失败 403
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                const: 100404
+              errmsg:
+                type: string
+    Error400changePassword:
+      description: 请求失败 400
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - errcode
+              - errmsg
+            additionalProperties: false
+            properties:
+              errcode:
+                type: integer
+                enum:
+                  - 400001
+                  - 400002
+                  - 400003
+                  - 400004
+                  - 400005
+                  - 400006
+                  - 400009
+                  - 400010
+                  - 100301
+                  - 100407
+              errmsg:
+                type: string
+servers:
+  - url: /api
