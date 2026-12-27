@@ -89,8 +89,12 @@ test('favicon 可加载，窄屏登录后品牌不挤出导航和账号入口', 
   });
   expect(asset).toEqual({ ok: true, root: 'svg', error: false });
   await page.setViewportSize({ width: 320, height: 700 });
-  await noPageOverflow(page);
   const header = page.locator('header');
+  // 等待账号加载和窄屏导航切换完成后测量登录态布局。
+  await expect(header.getByRole('button', { name: 'admin', exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveCSS('margin-left', '0px');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await noPageOverflow(page);
   await expect(header.locator('[data-slot="app-logo"]')).toBeVisible();
   await header.getByRole('button', { name: '打开导航', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '工作区导航', exact: true })).toBeVisible();
