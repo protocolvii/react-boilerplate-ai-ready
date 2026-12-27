@@ -65,14 +65,14 @@ contracts/
 
 采用 OpenAPI 3.1.1。`servers` 指向 `/api`，`paths` 只写业务路径，不含 `/api` 或版本号。按 `tags` 分块，每个业务域一个标签。`operationId` 全局唯一，用动词加名词的小驼峰，如 `listArticles`、`createArticle`、`updateArticle`、`deleteArticle`。
 
-业务成功按操作声明的 HTTP 状态码判断。成功响应无壳，查询直接返回数据，新增返回 `{id, uuid}`，更新、删除返回 204，无响应体，响应定义省略 `content`。必须返回数据的 PUT 不受此限，例如刷新令牌要返回新的 access_token 与 refresh_token。现有鉴权接口保留历史协议，录入契约时在对应操作标注 `x-legacy: true`。
+业务成功按操作声明的 HTTP 状态码判断。成功响应无壳，查询直接返回数据，新增返回 `{id, uuid}`，更新、删除返回 204，无响应体，响应定义省略 `content`。必须返回数据的 PUT 不受此限，例如刷新令牌要返回新的 access_token 与 refresh_token。登录和刷新返回会话对象，注销与改密返回 204。
 
 ### 结构约束与示例
 
 数据结构全部定义在 `components/schemas`，通过文档内 `$ref` 引用。只用 JSON Schema 2020-12 的子集。
 
 - 必填字段显式列入 `required`。允许空值写 `type: [string, "null"]`，不用 `nullable`。必填且可空表示键必须存在。
-- 核心请求与响应对象写 `additionalProperties: false`。除 `example` 外不写自定义关键字。历史标记只放在操作上。
+- 核心请求与响应对象写 `additionalProperties: false`。除 `example` 外不写自定义关键字。
 - 金额明确单位和类型，如以分为单位的整数。时间用 `string` 加 `format: date-time`，按 UTC 传输。
 
 以下骨架中，列表响应引用分页对象，列表项与详情共用完整的文章对象。
@@ -130,26 +130,13 @@ components:
 
 ## 错误码与错误响应
 
-根据错误来源选择登记表，详见[接口设计规范](api-conventions.md#错误)。系统级查由团队规范同步的只读快照 `contracts/system-error-codes.yaml`，业务失败一律查项目级 `contracts/error-codes.yaml`。项目级条目可用 `trigger` 简述触发条件，详细规则写入模块文档。
+根据错误来源选择登记表，详见[接口设计规范](api-conventions.md#错误)。系统级查由团队规范同步的只读快照 `contracts/system-error-codes.yaml`，业务失败一律查项目级 `contracts/error-codes.yaml`。项目级表以错误名称为键，值包含 `errcode`、`http`、`message`。内置鉴权码与下游逐项一致，生成文档时补充 AUTH 分类和 active 状态。项目级条目可用 `trigger` 简述触发条件，详细规则写入模块文档。
 
 删除文章接口的 HTTP 404 使用项目级码 `ARTICLE_NOT_FOUND`，因为「文章不存在」属于业务失败。`400007` 仅用于框架层请求的目标资源本身不存在。
 
 ```yaml
-errors:
-  - errcode: 100001
-    key: ARTICLE_NOT_FOUND
-    meaning: 文章不存在
-    http: 404
-    category: RESOURCE
-    tags: [article]
-    status: active
-  - errcode: 100002
-    key: ARTICLE_DELETE_BLOCKED
-    meaning: 已发布的文章禁止删除
-    http: 409
-    category: BUSINESS
-    tags: [article]
-    status: active
+ARTICLE_NOT_FOUND: { errcode: 100001, http: 404, message: 文章不存在, category: RESOURCE }
+ARTICLE_DELETE_BLOCKED: { errcode: 100002, http: 409, message: 已发布的文章禁止删除, category: BUSINESS }
 ```
 
 登记表定义含义。OpenAPI 按 operation 和 HTTP 状态限定允许的码。下面是 `DELETE /article/{id}` 的错误响应片段。路径参数类型或范围错误共用 400，在该状态内用 `enum`。404 和 409 各只有一个码，用 `const`。不得跨状态合并枚举或引用未限定 `errcode` 的错误结构。
@@ -210,7 +197,7 @@ components:
 
 登记表或快照变更后运行 `npm run error-codes:build` 生成 `docs/error-codes.md`，禁止手改。`npm run error-codes:check` 使用 `--check` 比较生成结果与磁盘文件，已接入 `npm test`。
 
-`npm run test:contract` 检查错误响应中 `const` 和 `enum` 的码是否已登记。仅 `x-legacy: true` 的操作豁免登记检查。所有操作的实际响应仍须符合对应 HTTP 状态的 schema。
+`npm run test:contract` 检查错误响应中 `const` 和 `enum` 的码是否已登记。所有操作的实际响应仍须符合对应 HTTP 状态的 schema。
 
 ## 起草与模式选择
 
@@ -277,10 +264,9 @@ components:
 1. **契约结构**。每个操作的 `operationId` 必须非空且唯一，路径模板中的参数必须声明为必填，每个操作至少声明一个具体的 2xx 成功响应或 `2XX`。检查所有以 `#/` 开头的内部 `$ref` 能否解析。
 2. **Mock 路由**。按 `operationId` 双向核对契约操作与全部 Mock 路由，并检查 HTTP 方法和路径模板是否一致。
 3. **Mock 响应**。启动本地 Mock 服务，按已有鉴权和用户用例发送 HTTP 请求，核对预期状态码。按实际状态码、状态码范围、`default` 的顺序匹配响应定义，用 Ajv 校验 JSON 响应体。对于 204，校验器要求响应体为 `undefined` 且契约不声明 `content`。当前请求用例未触发 204，且请求助手遇到 204 会直接传入 `undefined`，不检查原始响应体。
-4. **项目级登记表**。`errcode` 为正安全整数，不得占用 `400000–400999`、`100403`、`100404`。`key` 用大写字母开头，各段由大写字母或数字组成，段间用单个下划线连接。号码和 key 各自唯一，均不得与系统快照冲突。`meaning` 为非空字符串，`http` 为 400–599 的整数，`category` 限[接口设计规范](api-conventions.md#错误)中的六类，`status` 限 `active` 或 `deprecated`。`trigger`（非空字符串）和 `tags`（非空字符串组成的数组）均可省略。
-5. **错误响应**。每个 4xx、5xx 错误响应都要有非空 `content`，每种媒体类型都要有对象 schema，在 `properties` 中声明 `errcode` 并将其列入 `required`。非历史操作必须逐个声明具体 HTTP 状态，禁止 `4XX`、`5XX` 和 `default`，因为这些响应无法唯一对应登记的 HTTP 状态。每个允许的码都必须已登记且 `http` 与响应状态一致。
+4. **项目级登记表**。`errcode` 为正安全整数，不得占用 `400000–400999`、`100403`、`100404`。`key` 用大写字母开头，各段由大写字母或数字组成，段间用单个下划线连接。号码和 key 各自唯一，均不得与系统快照冲突。`message` 为非空字符串，向下游同步的业务码 `http` 为 400–499 的整数，`category` 限[接口设计规范](api-conventions.md#错误)中的六类，`status` 限 `active` 或 `deprecated`。`trigger`（非空字符串）和 `tags`（非空字符串组成的数组）均可省略。
+5. **错误响应**。每个 4xx、5xx 错误响应都要有非空 `content`，每种媒体类型都要有对象 schema，在 `properties` 中声明 `errcode` 并将其列入 `required`。所有操作必须逐个声明具体 HTTP 状态，禁止 `4XX`、`5XX` 和 `default`，因为这些响应无法唯一对应登记的 HTTP 状态。每个允许的码都必须已登记且 `http` 与响应状态一致。
    - 用 `const` 或 `enum` 限定非空整数集合。支持内部 `$ref` 和 `allOf`，例如由公共基类声明必填整数，再由操作限定枚举。多处限定取交集。响应对象或错误码上的 `anyOf`、`oneOf`、`not` 和条件分支须改写为受支持的结构。
-   - 只有显式 `x-legacy: true` 豁免逐状态限定和登记匹配。仍检查错误响应形状，实际 Mock 响应仍须通过对应 schema 的校验。
 
 测试尚未自动验证页面实际发出的请求是否符合契约。存在 Mock 路由也不代表已有成功或失败用例。测试通过后仍需核对页面请求，并逐个操作确认用例覆盖范围。
 
