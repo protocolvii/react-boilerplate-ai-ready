@@ -1,8 +1,5 @@
-import { createHash } from 'node:crypto';
 import { fail, respond } from './mock/helpers.mjs';
 import { routes } from './mock/routes.mjs';
-
-const hash = value => createHash('md5').update(value).digest('hex');
 
 function matchPath(template, segments) {
   const parts = template.split('/');
@@ -19,7 +16,7 @@ function matchPath(template, segments) {
   return params;
 }
 
-export function createMockMiddleware(state = { sessions: new Map(), password: hash('admin123') }) {
+export function createMockMiddleware(state = { sessions: new Map(), password: 'admin123' }) {
   return async (req, res, next) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (!/^\/api(?:\/|$)/.test(pathname)) return next();
@@ -33,7 +30,7 @@ export function createMockMiddleware(state = { sessions: new Map(), password: ha
       }
       return respond(res, fail(404, `尚未配置模拟接口：${req.method} ${path}`));
     } catch (error) {
-      return respond(res, fail(400, error instanceof SyntaxError ? '请求体不是有效 JSON' : error.message));
+      return respond(res, error.response ?? (error instanceof SyntaxError ? fail(400, '请求体不是有效 JSON', 400006) : fail(500, '服务端内部错误', 400008)));
     }
   };
 }
@@ -47,7 +44,7 @@ export function mockApi() {
       const key = Symbol.for('react-boilerplate:mock-api');
       const stores = (globalThis[key] ||= new Map());
       const root = server.config.root;
-      if (!stores.has(root)) stores.set(root, { sessions: new Map(), password: hash('admin123') });
+      if (!stores.has(root)) stores.set(root, { sessions: new Map(), password: 'admin123' });
       server.config.logger.info('[mock] 本地模拟后端已启用，账号：admin；初始密码：admin123。Vite 重载保留会话，停止进程后重置。');
       server.middlewares.use(createMockMiddleware(stores.get(root)));
     }
