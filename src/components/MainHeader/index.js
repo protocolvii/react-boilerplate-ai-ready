@@ -8,7 +8,9 @@ import { logout } from '../../containers/Auth/actions';
 import { getMyInfo } from '../../containers/User/actions';
 import { selectUser } from '../../containers/User/selectors';
 import BrandIdentity from '../BrandIdentity';
-import { getOrRefreshToken } from '../../utils/auth';
+import { toast } from 'sonner';
+import { getErrorMessage } from '../../utils/error';
+import { getToken } from '../../utils/auth';
 import { selectToken } from '../../containers/Auth/selectors';
 import { useLayout } from '../../design-system/layouts/context';
 const MainHeader = () => {
@@ -16,13 +18,17 @@ const MainHeader = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const store = useStore();
+  const reportError = error => {
+    const err = error.failure?.err ?? error;
+    if (err.status !== 401) toast.error(getErrorMessage(err), { id: 'session-error' });
+  };
   const user = useSelector(selectUser);
   const token = useSelector(selectToken);
   const [restoringAuth, setRestoringAuth] = useState(!token);
   useEffect(() => {
     let active = true;
     // 公开页面不会经过 PrivateRoute，也需要从已有缓存恢复登录态。
-    getOrRefreshToken(dispatch, store.getState, { isFresh: false })
+    getToken(dispatch, store.getState)
       .catch(() => {
         // 无会话时继续公开浏览，不强制跳转登录。
       })
@@ -34,7 +40,7 @@ const MainHeader = () => {
     };
   }, [dispatch, store]);
   useEffect(() => {
-    if (token && !user.id && !user.hasRequestedMyInfo) dispatch(getMyInfo()).catch(() => {});
+    if (token && !user.id && !user.hasRequestedMyInfo) dispatch(getMyInfo()).catch(reportError);
   }, [dispatch, token, user.id, user.hasRequestedMyInfo]);
   return (
     <header className="fixed inset-x-0 top-0 z-40 flex h-[var(--header-height)] items-center justify-between gap-3 border-b bg-card px-4">
@@ -75,7 +81,7 @@ const MainHeader = () => {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost">
                 <User className="size-4" />
-                {user.username || 'admin'}
+                {user.username || '当前用户'}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -84,7 +90,7 @@ const MainHeader = () => {
                 修改密码
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => dispatch(logout()).catch(() => {})}>
+              <DropdownMenuItem onSelect={() => dispatch(logout()).catch(reportError)}>
                 <LogOut />
                 退出登录
               </DropdownMenuItem>

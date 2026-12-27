@@ -1,6 +1,6 @@
 import hahoorequest from 'hahoorequest/lib/whatwg-fetch';
 import { getToken, invalidateSession } from '../auth';
-import { navigateReplace } from '../navigation';
+
 import config from '../../config';
 
 // Babel CommonJS 产物在不同的 Vite 转换路径下可能保留一层 default。
@@ -16,12 +16,12 @@ const responseError = res => {
   if (typeof res === 'string') {
     result = Object.assign(result, { errmsg: res });
   }
-  if (typeof res === 'object') {
+  if (res && typeof res === 'object') {
     result = {
       status: res.status,
       statusText: res.statusText,
-      errcode: res.body.errcode,
-      errmsg: res.body.errmsg
+      errcode: res.body?.errcode ?? res.errcode,
+      errmsg: res.body?.errmsg ?? res.errmsg ?? res.message
     };
   }
   return result;
@@ -34,43 +34,23 @@ const request = async (options, dispatch, getState) => {
     mode: 'cors',
     ...rest
   };
-  let requestToken;
-  if (needAuth) {
-    try {
-      const token = await getToken(dispatch, getState);
-      requestToken = token;
-      const headers = opts.headers || {};
-      Object.assign(headers, {
-        Authorization: `Bearer ${token}`
-      });
-      opts.headers = headers;
-    } catch (e) {
-      navigateReplace('/login');
-      return Promise.reject(e);
-    }
-  }
+
+  const token = needAuth ? await getToken(dispatch, getState) : undefined;
+  if (needAuth) opts.headers = { ...opts.headers, Authorization: `Bearer ${token}` };
   try {
-    const res = await hrequest(opts);
-
-    if (res.status === 204) return res;
-
-    const { errcode, errmsg } = res.body ?? {};
-    if ((errcode && errcode !== 0) || (errmsg && errmsg !== 'ok')) {
-      if (needAuth && (errcode === 100403 || errcode === 100404)) {
-        await invalidateSession(dispatch, getState, requestToken).catch(() => {});
-      }
-      return Promise.reject(responseError(res));
+    // hahoorequest 会给空 PUT 添加 JSON Content-Type，后端会按缺失 JSON 拒绝。
+    if (opts.method === 'PUT' && opts.body === undefined && !opts.qs) {
+      const { url: target, ...init } = opts;
+      const response = await fetch(target, init);
+      const body = response.status === 204 ? null : await response.json().catch(() => null);
+      const res = { status: response.status, statusText: response.statusText, headers: response.headers, body };
+      if (!response.ok) throw responseError(res);
+      return res;
     }
-    return Promise.resolve(res);
-  } catch (e) {
-    const errcode = e.errcode;
-    if (errcode && errcode !== 0) {
-      if (needAuth && (errcode === 100403 || errcode === 100404)) {
-        await invalidateSession(dispatch, getState, requestToken).catch(() => {});
-      }
-    }
-    return Promise.reject(e);
+    return await hrequest(opts);
+  } catch (error) {
+    if (needAuth && error.status === 401) await invalidateSession(dispatch, getState, token).catch(() => {});
+    throw error;
   }
 };
-
 export { apiUrl, request, responseError, hrequest };

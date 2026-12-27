@@ -22,7 +22,7 @@ const Login = () => {
   const pending = useRef(false);
   const form = useForm({ resolver: zodResolver(loginSchema), defaultValues: { username: '', password: '' }, mode: 'onSubmit', reValidateMode: 'onChange' });
   const { errors, isSubmitting } = form.formState;
-  const [minimumExpiry] = useState(() => Date.now() + 20 * 60 * 1000);
+  const [minimumExpiry] = useState(() => Date.now());
   const err = useSelector(selectError);
   const submitting = useSelector(selectSubmitting);
   const accessToken = useSelector(selectToken);

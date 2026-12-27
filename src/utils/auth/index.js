@@ -1,6 +1,6 @@
-import { selectToken, selectExp, selectTokenId, selectRefreshToken, selectRefreshing, selectRefreshErr, selectLastRefreshAt } from '../../containers/Auth/selectors';
-import { saveAuth, refreshAuthToken, logout, resetState } from '../../containers/Auth/actions';
-import { refreshTokenApi } from '../../containers/Auth/api';
+import { selectToken, selectExp, selectTokenId, selectRefreshToken, selectExpiresIn } from '../../containers/Auth/selectors';
+import { saveAuth, refreshAuthToken, resetState } from '../../containers/Auth/actions';
+
 import { responseError } from '../api';
 import cache from '../cache';
 import { navigateReplace } from '../navigation';
@@ -59,118 +59,35 @@ const setAuthCache = async auth => {
   }
 };
 
-const refreshAuth = async (tokenId, refreshToken, dispatch, getState) => {
-  try {
-    const res = await refreshTokenApi(tokenId, refreshToken, dispatch, getState);
-    dispatch(saveAuth(parseAuth(res.body)));
-    return Promise.resolve(res.body);
-  } catch (e) {
-    return Promise.reject(e);
-  }
-};
-
-/* eslint no-param-reassign: 0 */
-const getOrRefreshToken = async (dispatch, getState, status) => {
-  let token;
-  let expires;
-  let tokenId;
-  let refreshToken;
-  let refreshing;
-  let refreshErr;
-  let lastRefreshAt;
-  if (typeof getState === 'function') {
-    const state = getState();
-    token = selectToken(state);
-    expires = selectExp(state);
-    tokenId = selectTokenId(state);
-    refreshToken = selectRefreshToken(state);
-    refreshing = selectRefreshing(state);
-    refreshErr = selectRefreshErr(state);
-    lastRefreshAt = selectLastRefreshAt(state);
-  } else if (typeof getState === 'object') {
-    token = getState.token;
-    expires = getState.expires;
-    tokenId = getState.tokenId;
-    refreshToken = getState.refreshToken;
-    refreshing = getState.refreshing;
-    refreshErr = getState.refreshErr;
-    lastRefreshAt = getState.lastRefreshAt;
-  }
-
-  if (refreshErr) return Promise.reject(refreshErr);
-  if (refreshing) return Promise.resolve('');
-
-  const now = new Date();
-  const expired = now.setMinutes(now.getMinutes() + 20);
-
-  if (!lastRefreshAt) {
-    lastRefreshAt = new Date('1900/01/01 00:00');
-  }
-
-  if (token && expires) {
-    if (expires > expired) {
-      return Promise.resolve(token);
-    }
-    if (expires <= expired && !status.isFresh && !refreshing && !refreshErr && tokenId && refreshToken && Math.abs(Math.round((now.getTime() - lastRefreshAt.getTime()) / 1000 / 60)) > 1) {
-      status.isFresh = true;
-      dispatch(refreshAuthToken(tokenId, refreshToken)).catch(() => {});
-    }
-  } else {
-    const authCache = await getAuthCache();
-    if (!authCache) return Promise.reject();
-
-    token = authCache.accessToken;
-    tokenId = authCache.tokenId;
-    refreshToken = authCache.refreshToken;
-    const expiresIn = authCache.expiresIn;
-    const receivedAt = authCache.receivedAt;
-    if (!tokenId || !refreshToken) return Promise.reject();
-    if (token && expiresIn && receivedAt) {
-      expires = new Date(Date.parse(receivedAt) + parseInt(expiresIn, 10) * 1000);
-      dispatch(saveAuth(authCache));
-      if (expires > expired) {
-        return Promise.resolve(token);
-      }
-      if (expires <= expired && !status.isFresh && !refreshing && !refreshErr && tokenId && refreshToken && Math.abs(Math.round((now.getTime() - lastRefreshAt.getTime()) / 1000 / 60)) > 1) {
-        status.isFresh = true;
-        dispatch(refreshAuthToken(tokenId, refreshToken)).catch(() => {});
-      }
-    }
-  }
-
-  return Promise.resolve('');
-};
-
-const sleep = ms =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
-
-/* eslint no-await-in-loop: 0 */
+// 同一枚刷新令牌只能使用一次。所有并发调用等待同一轮换结果。
+const pending = new Map();
 const getToken = async (dispatch, getState) => {
-  let token;
-  const status = { isFresh: false };
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      token = await getOrRefreshToken(dispatch, getState, status);
-    } catch (e) {
-      dispatch(logout()).catch(() => {});
-      return Promise.reject(e);
-    }
-
-    if (!token) {
-      await sleep(1000);
-    } else {
-      break;
+  if (!selectToken(getState())) {
+    const cached = await getAuthCache();
+    if (!selectToken(getState())) {
+      if (!cached?.accessToken) throw Object.assign(new Error('请先登录'), { status: 401 });
+      dispatch(saveAuth(cached));
     }
   }
-
-  if (token) {
-    return Promise.resolve(token);
+  const state = getState();
+  const expires = selectExp(state);
+  const margin = Math.min(1200000, selectExpiresIn(state) * 100);
+  if (expires && expires.getTime() > Date.now() + margin) return selectToken(state);
+  const id = selectTokenId(state);
+  const refresh = selectRefreshToken(state);
+  if (!id || !refresh) {
+    await invalidateSession(dispatch, getState, selectToken(state));
+    throw Object.assign(new Error('会话已失效'), { status: 401 });
   }
-
-  dispatch(logout()).catch(() => {});
-  return Promise.reject('get token error');
+  if (!pending.has(refresh)) {
+    const task = dispatch(refreshAuthToken(id, refresh))
+      .then(action => action.success.res.body.access_token)
+      .catch(error => {
+        throw error.failure?.err ?? error;
+      })
+      .finally(() => pending.delete(refresh));
+    pending.set(refresh, task);
+  }
+  return pending.get(refresh);
 };
-
-export { invalidateSession, refreshAuth, getAuthCache, setAuthCache, getToken, getOrRefreshToken };
+export { invalidateSession, getAuthCache, setAuthCache, getToken };
