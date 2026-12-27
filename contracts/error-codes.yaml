@@ -1,28 +1,6 @@
-# 项目级错误码登记表，唯一来源。新增前先查系统级快照。
-# 推荐从 100001 顺序递增，跳过 400000-400999、100403、100404 和已用号码。
-# 业务失败一律登记在这里，不要用系统级通用码代替。
-errors:
-  - errcode: 100400
-    key: INVALID_LOGIN
-    meaning: 账号或密码不正确
-    http: 400
-    category: AUTH
-    status: active
-  - errcode: 100401
-    key: DISABLED
-    meaning: 账号已禁用
-    http: 403
-    category: AUTH
-    status: active
-  - errcode: 100407
-    key: OLD_PASSWORD
-    meaning: 原密码错误
-    http: 400
-    category: AUTH
-    status: active
-  - errcode: 100301
-    key: PASSWORD_MISMATCH
-    meaning: 新密码和确认密码不一致
-    http: 400
-    category: AUTH
-    status: active
+{
+  'INVALID_LOGIN': { 'errcode': 100400, 'http': 400, 'message': '账号或密码不正确' },
+  'DISABLED': { 'errcode': 100401, 'http': 403, 'message': '账号已禁用' },
+  'OLD_PASSWORD': { 'errcode': 100407, 'http': 400, 'message': '原密码错误' },
+  'PASSWORD_MISMATCH': { 'errcode': 100301, 'http': 400, 'message': '新密码和确认密码不一致' }
+}
